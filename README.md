@@ -319,6 +319,32 @@ class GoogleFeed extends AbstractExport implements XmlExportInterface
 }
 ```
 
+#### Ismétlődő blokkok, több szint
+
+A nevesített tömbből beágyazott elemek lesznek, a lista az elemet ismétli, tetszőleges mélységben. Attribútum bármelyik szinten `XmlElement`-tel adható.
+
+```php
+$columns
+    // két <DELIVERY>, mindkettőben ID és PRICE
+    ->add('deliveries', tag: 'DELIVERY', value: static fn (): array => [
+        ['ID' => 'GLS', 'PRICE' => 990],
+        ['ID' => 'MPL', 'PRICE' => 1190],
+    ])
+    // <Attributes><Attribute>…</Attribute><Attribute>…</Attribute></Attributes>
+    ->add('Attributes', value: static fn (): array => ['Attribute' => [
+        ['AttributeName' => 'Nem', 'AttributeValue' => 'női'],
+        ['AttributeName' => 'Típus', 'AttributeValue' => 'EDP'],
+    ]])
+    // <shops default="2"><shop id="2"/></shops>
+    ->add('shops', value: static fn (): XmlElement => new XmlElement(['shop' => new XmlElement(null, ['id' => 2])], ['default' => 2]));
+```
+
+Üres elemhez `null` kell: az üres tömb (`[]`) egy elemet sem ír ki.
+
+#### Üres tagek kihagyása
+
+Az `omitIfEmpty: true` az oszlop **minden szintjén** kihagyja azt az elemet, amelyben nincs se szöveg, se attribútum, se ilyet tartalmazó gyerek; a kiürült burkoló elem is kimarad. A `0` és a `false` értéknek számít.
+
 ### JSON
 
 Objektumok listája az oszlopnevekkel mint kulcsokkal; a számok, logikai értékek és tömbök megmaradnak.

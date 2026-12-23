@@ -159,6 +159,49 @@ class ExporterTest extends TestCase
         self::assertCount(0, $item->empty);
     }
 
+    public function testXmlRepeatedBlocksAndWhatIsLeftOut(): void
+    {
+        $export = new class extends AbstractExport {
+            public function source(ExportContext $context): iterable
+            {
+                yield [
+                    'delivery' => [['id' => 'GLS', 'price' => 990, 'note' => ''], ['id' => 'MPL', 'price' => 0, 'note' => null]],
+                    'kept' => [['note' => '']],
+                    'wrapper' => ['item' => [['note' => ''], ['note' => null]]],
+                    'shop' => new XmlElement(null, ['id' => 2]),
+                    'gone' => new XmlElement('', []),
+                ];
+            }
+
+            public function columns(ColumnSet $columns, ExportContext $context): void
+            {
+                $columns
+                    ->add('delivery', omitIfEmpty: true)
+                    ->add('kept')
+                    ->add('wrapper', omitIfEmpty: true)
+                    ->add('shop', omitIfEmpty: true)
+                    ->add('gone', omitIfEmpty: true)
+                ;
+            }
+        };
+        $path = $this->directory . '/a.xml';
+        TestExporter::create()->toFile($export, $path, Format::Xml);
+        $xml = simplexml_load_file($path);
+
+        self::assertNotFalse($xml);
+        $item = $xml->item;
+        self::assertCount(2, $item->delivery);
+        self::assertSame('MPL', (string) $item->delivery[1]->id);
+        self::assertSame('0', (string) $item->delivery[1]->price);
+        self::assertCount(0, $item->delivery[0]->note);
+        // without omitIfEmpty the empty element stays
+        self::assertCount(1, $item->kept->note);
+        // nothing in it, so the wrapper goes too
+        self::assertCount(0, $item->wrapper);
+        self::assertSame('2', (string) $item->shop['id']);
+        self::assertCount(0, $item->gone);
+    }
+
     public function testManyXmlRowsAreAllThere(): void
     {
         $export = new class extends AbstractExport {

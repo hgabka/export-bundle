@@ -69,9 +69,6 @@ final class XmlFileWriter implements WriterInterface
         $this->start($this->options->row, $this->options->rowAttributes);
         foreach ($values as $i => $value) {
             $column = $this->columns[$i];
-            if ($column->omitIfEmpty && (null === $value || '' === $value || [] === $value)) {
-                continue;
-            }
             $this->node($column->tag ?? $column->name, $value, $column);
         }
         $this->writer()->endElement();
@@ -96,6 +93,11 @@ final class XmlFileWriter implements WriterInterface
      */
     private function node(string $name, mixed $value, Column $column): void
     {
+        // for the column, at every level: an element with nothing in it is left out
+        if ($column->omitIfEmpty && $this->isEmpty($value)) {
+            return;
+        }
+
         $attributes = [];
         if ($value instanceof XmlElement) {
             $attributes = $value->attributes;
@@ -119,6 +121,21 @@ final class XmlFileWriter implements WriterInterface
             $this->content(($this->text)($value, $column), $column->cdata);
         }
         $this->writer()->endElement();
+    }
+
+    /**
+     * No text, no attribute and no child that has any: 0 and false are values.
+     */
+    private function isEmpty(mixed $value): bool
+    {
+        if ($value instanceof XmlElement) {
+            return [] === $value->attributes && $this->isEmpty($value->value);
+        }
+        if (is_array($value)) {
+            return array_all($value, fn (mixed $item): bool => $this->isEmpty($item));
+        }
+
+        return null === $value || '' === $value;
     }
 
     /**
