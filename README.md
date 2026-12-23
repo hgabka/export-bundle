@@ -72,6 +72,24 @@ A sorok lehetnek objektumok vagy tömbök. A címkék fordítási kulcsok is leh
 
 Ennyi elég: az export megjelenik a `/admin/exports` oldalon XLSX és CSV gombbal, az oldalsó menüben pedig az „Exportok” pont.
 
+### Cellaérték: `value` és `formatter`
+
+| Paraméter | Mit kap | Mire való |
+|---|---|---|
+| `value` | `($row, $number)`: a teljes sor és a sorszáma (1-től) | az érték előállítása a sorból |
+| `formatter` | `($value, $row)`: az érték és a teljes sor | a meglévő érték alakítása |
+
+Az érték a `value`-ból jön, ha nincs, akkor a `path` (alapból az oszlop neve) alapján; a `formatter` ezután fut le. A nem használt paraméter elhagyható a closure-ből. A sorszámot csak a `value` kapja meg.
+
+```php
+$columns
+    ->add('number', '#', value: static fn (Product $p, int $number): int => $number)
+    // az érték a "price" tulajdonságból jön, a pénznem a sorból
+    ->add('price', 'Ár', formatter: static fn (?float $price, Product $p): string => $price . ' ' . $p->getCurrency())
+    // együtt: előbb a value, utána a formatter
+    ->add('title', 'Megnevezés', value: static fn (Product $p): string => $p->getBrand()?->getName() . ' ' . $p->getName(), formatter: static fn (string $title): string => mb_strtoupper($title));
+```
+
 ### Az `AsExport` mezői
 
 | Mező | Mire való |
