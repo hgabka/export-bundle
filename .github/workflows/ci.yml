@@ -1,0 +1,11 @@
+name: CI
+
+on:
+    push:
+        branches: [master, v8]
+    pull_request:
+    workflow_dispatch:
+
+jobs:
+    check:
+        uses: hgabka/ci/.github/workflows/bundle.yml@v1

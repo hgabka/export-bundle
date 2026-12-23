@@ -1,0 +1,322 @@
+# hgabka/export-bundle
+
+Exportok Symfony projektekhez: **egy export egy osztály**, és ugyanaz az osztály kiírható CSV-ként, XLSX-ként, XML-ként vagy JSON-ként. Letölthető kérésre, vagy fix helyre mentett fájlként (árlista, feed) frissíthető. Sonata Admin mellett letöltő felületet is ad. Adatbázistáblát nem hoz létre.
+
+## Telepítés
+
+PHP 8.4 és Symfony 7.3 vagy 8 kell hozzá. A csomag a GitHubról települ:
+
+```json
+"repositories": [
+    { "type": "vcs", "url": "https://github.com/hgabka/export-bundle.git", "no-api": true }
+]
+```
+
+```bash
+composer require hgabka/export-bundle
+```
+
+`config/bundles.php`: `Hgabka\ExportBundle\HgabkaExportBundle::class => ['all' => true],`
+
+Az admin felülethez (csak ha van Sonata Admin):
+
+```yaml
+# config/routes.yaml: az admin előtagja (és tűzfala) alá
+hgabka_export:
+    resource: '@HgabkaExportBundle/config/routes.php'
+    prefix: /admin
+```
+
+## Egy export
+
+```php
+namespace App\Export;
+
+use App\Entity\Product;
+use App\Repository\ProductRepository;
+use Hgabka\ExportBundle\Attribute\AsExport;
+use Hgabka\ExportBundle\Column\ColumnSet;
+use Hgabka\ExportBundle\Export\AbstractExport;
+use Hgabka\ExportBundle\Export\ExportContext;
+
+#[AsExport(code: 'products', label: 'Termékek', group: 'Webshop')]
+class ProductExport extends AbstractExport
+{
+    public function __construct(private readonly ProductRepository $products)
+    {
+    }
+
+    public function source(ExportContext $context): iterable
+    {
+        return $this->products->createQueryBuilder('p')->orderBy('p.name')->getQuery()->toIterable();
+    }
+
+    public function columns(ColumnSet $columns, ExportContext $context): void
+    {
+        $columns
+            ->add('name', 'Név')
+            // pontokkal a kapcsolatokon át; hiányzó márka = üres cella, elírt név = hiba
+            ->add('brand.name', 'Márka')
+            ->add('price', 'Ár', numberFormat: '#,##0')
+            ->add('ean', 'EAN', width: 18)
+            ->add('createdAt', 'Felvéve', dateFormat: 'Y-m-d')
+            // a value a sort kapja, a formatter az értéket (és a sort)
+            ->add('stock', 'Készlet', value: static fn (Product $p): string => $p->getStock() > 0 ? 'van' : 'nincs')
+            ->add('description', 'Leírás', formatter: static fn (?string $text): string => strip_tags((string) $text))
+        ;
+    }
+}
+```
+
+A sorok lehetnek objektumok vagy tömbök. A címkék fordítási kulcsok is lehetnek. Ha nincs ilyen fordítás, maga a szöveg jelenik meg.
+
+Ennyi elég: az export megjelenik a `/admin/exports` oldalon XLSX és CSV gombbal, az oldalsó menüben pedig az „Exportok” pont.
+
+### Az `AsExport` mezői
+
+| Mező | Mire való |
+|---|---|
+| `code` | egyedi azonosító (betű, szám, `_`, `-`) |
+| `label`, `group` | név és csoport a felületen |
+| `formats` | a felajánlott formátumok, alapból `[Format::Xlsx, Format::Csv]` |
+| `role` | ki látja és töltheti le; üresen a `default_role` (`ROLE_SUPER_ADMIN`) |
+| `publish` | fájlnév: ettől lesz publikált export (lásd lent) |
+
+### Használat kódból
+
+```php
+use Hgabka\ExportBundle\Export\Format;
+use Hgabka\ExportBundle\Exporter;
+
+public function __construct(private Exporter $exporter, private ProductExport $products) {}
+
+// letöltés egy controllerből
+return $this->exporter->toResponse($this->products, Format::Xlsx, filename: 'termekek');
+
+// mentés fájlba; visszaadja a sorok számát
+$rows = $this->exporter->toFile($this->products, '/srv/data/termekek.csv', Format::Csv);
+```
+
+Attribútum nélkül is működik: ilyenkor nincs a listán, csak kódból hívható. A kód alapján az `ExportRegistry::get('products')` adja vissza.
+
+A fájl először ideiglenes néven készül, és csak a végén kerül a helyére: olvasó nem lát félkész fájlt, hiba esetén pedig a régi marad.
+
+## Rokon exportok: öröklés
+
+Az azonos nevű `add` az eredeti helyén cseréli le az oszlopot.
+
+```php
+#[AsExport(code: 'products_partner', label: 'Partner árlista')]
+class PartnerProductExport extends ProductExport
+{
+    public function columns(ColumnSet $columns, ExportContext $context): void
+    {
+        parent::columns($columns, $context);
+
+        $columns
+            ->add('price', 'Nettó ár', value: static fn (Product $p): int => (int) round($p->getPrice() / 1.27))
+            ->remove('stock', 'description')
+            ->reorder('ean', 'name')   // ezek kerülnek előre
+        ;
+    }
+}
+```
+
+## Paraméterek
+
+Ha az export megvalósítja a `ParameterizedExportInterface`-t, a felület letöltés előtt kirakja az űrlapot (`symfony/form` kell hozzá):
+
+```php
+class OrderExport extends AbstractExport implements ParameterizedExportInterface
+{
+    public function formType(): string
+    {
+        return PeriodType::class; // két DateType: from, to
+    }
+
+    public function formOptions(): array
+    {
+        return [];
+    }
+
+    public function source(ExportContext $context): iterable
+    {
+        return $this->orders->between($context->get('from'), $context->get('to'));
+    }
+
+    // columns() ...
+}
+```
+
+Kódból: `$exporter->toResponse($orderExport, Format::Csv, ['from' => $from, 'to' => $to])`.
+
+## Publikált exportok (árlisták, feedek)
+
+```php
+#[AsExport(code: 'pricelist', label: 'Árlista', formats: [Format::Csv], publish: 'arlista.csv')]
+class PriceListExport extends ProductExport
+{
+}
+```
+
+A `publish`-sel megadott export fix nevű fájl, az első felsorolt formátumban.
+
+```bash
+bin/console hgabka:export:publish              # mind
+bin/console hgabka:export:publish pricelist    # csak ez
+```
+
+A felületen frissíthető (egyenként vagy mind), ki- és bekapcsolható (kikapcsoláskor a fájl törlődik), és látszik az utolsó frissítés ideje. Ha egy export hibázik, a régi fájlja marad, a többi pedig elkészül; a parancs ilyenkor hibakóddal lép ki.
+
+Kódból, például árváltozás után:
+
+```php
+use Hgabka\ExportBundle\Publish\Publisher;
+
+$this->publisher->publish('pricelist');   // null: ki van kapcsolva
+$this->publisher->url('pricelist');       // /export/arlista.csv
+```
+
+Időzítés a [hgabka/cron-bundle](https://github.com/hgabka/cron-bundle)-lel:
+
+```yaml
+hgabka_cron:
+    jobs:
+        hgabka:export:publish:
+            schedule: '0 * * * *'
+```
+
+**Deploy:** a célkönyvtár (`public/export`) és az állapotfájl (`var/export/state.json`) maradjon meg a kiadások között (Deployernél `shared_dirs`: `public/export`, `var/export`).
+
+Ha a ki/be állapotot máshol akarod tárolni, valósítsd meg az `ExportStateInterface`-t, és állítsd rá az aliast.
+
+## Formátumok
+
+### CSV
+
+Alapból `;` elválasztó, UTF-8 BOM (hogy az Excel jól olvassa), rendes idézőjelezés. A képletnek látszó szövegek (`=`, `+`, `-`, `@` kezdetű, nem szám) aposztrófot kapnak. Gépnek szánt feednél ez kikapcsolandó:
+
+```php
+class PartnerFeed extends ProductExport implements CsvExportInterface
+{
+    public function csvOptions(): CsvOptions
+    {
+        return new CsvOptions(delimiter: ',', bom: false, encoding: 'ISO-8859-2', escapeFormulas: false);
+    }
+}
+```
+
+### XLSX
+
+[PhpSpreadsheet](https://github.com/PHPOffice/PhpSpreadsheet)-tel: félkövér, rögzített fejléc, automatikus vagy megadott oszlopszélesség, számformátum, igazítás. A szöveg mindig szövegként kerül be (az EAN nem lesz szám, a `=...` nem lesz képlet), a számok és dátumok típusosan. Munkalapnév: `TitledExportInterface`.
+
+Egyedi formázás:
+
+```php
+class StyledExport extends ProductExport implements SpreadsheetExportInterface
+{
+    public function styleWorksheet(Worksheet $worksheet, int $rows): void
+    {
+        $worksheet->getStyle('C2:C' . ($rows + 1))->getFont()->getColor()->setRGB('CC0000');
+    }
+}
+```
+
+A teljes munkalap a memóriában épül fel, nagyon nagy exportnál ez korlát lehet.
+
+### XML
+
+Soronként egy elem, oszloponként egy gyerek; az elem neve az oszlop neve (vagy a `tag`). Egy Google-jellegű feed:
+
+```php
+#[AsExport(code: 'google', label: 'Google feed', formats: [Format::Xml], publish: 'google.xml')]
+class GoogleFeed extends AbstractExport implements XmlExportInterface
+{
+    public function xmlOptions(): XmlOptions
+    {
+        return new XmlOptions(
+            root: 'rss',
+            row: 'item',
+            rootAttributes: ['version' => '2.0', 'xmlns:g' => 'http://base.google.com/ns/1.0'],
+            preamble: ['title' => 'Webshop'],
+            wrapper: 'channel',
+        );
+    }
+
+    public function columns(ColumnSet $columns, ExportContext $context): void
+    {
+        $columns
+            ->add('id', tag: 'g:id')
+            ->add('name', tag: 'g:title', cdata: true)
+            // attribútum
+            ->add('price', tag: 'g:price', value: static fn (Product $p) => new XmlElement($p->getPrice(), ['currency' => 'HUF']))
+            // lista: az elem ismétlődik
+            ->add('images', tag: 'g:image_link', value: static fn (Product $p): array => $p->getImageUrls())
+            // nevesített tömb: beágyazott elemek
+            ->add('shipping', tag: 'g:shipping', value: static fn (): array => ['g:country' => 'HU', 'g:price' => '990 HUF'])
+            ->add('gtin', tag: 'g:gtin', path: 'ean', omitIfEmpty: true)
+        ;
+    }
+
+    // source() ...
+}
+```
+
+### JSON
+
+Objektumok listája az oszlopnevekkel mint kulcsokkal; a számok, logikai értékek és tömbök megmaradnak.
+
+### Saját író, például másik XLSX könyvtár
+
+Egy `WriterFactoryInterface`-t megvalósító szolgáltatás átveszi a formátumot a bundle-től, az exportokhoz nem kell nyúlni:
+
+```php
+final class OpenSpoutWriterFactory implements WriterFactoryInterface
+{
+    public function format(): Format
+    {
+        return Format::Xlsx;
+    }
+
+    public function create(): WriterInterface
+    {
+        return new OpenSpoutWriter(); // open(), write(), close()
+    }
+}
+```
+
+A `SpreadsheetExportInterface` PhpSpreadsheet-függő, cserénél ezeket kell átnézni.
+
+## Memória
+
+A sorokat a bundle egyenként dolgozza fel, ezért a `source()` adjon generátort vagy `toIterable()`-t. A Doctrine entitásokat a bundle nem választja le; nagy exportnál ez a `source()` dolga, ha biztonságos:
+
+```php
+public function source(ExportContext $context): iterable
+{
+    foreach ($this->query()->toIterable() as $product) {
+        yield $product;
+        $this->entityManager->detach($product);
+    }
+}
+```
+
+## Beállítás
+
+```yaml
+hgabka_export:
+    default_role: ROLE_SUPER_ADMIN
+    publish:
+        directory: '%kernel.project_dir%/public/export'
+        web_path: /export
+        state_file: '%kernel.project_dir%/var/export/state.json'
+    csv:
+        delimiter: ';'
+        bom: true
+        encoding: UTF-8
+        escape_formulas: true
+```
+
+## Licensz
+
+MIT

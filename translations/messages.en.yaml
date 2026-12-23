@@ -1,0 +1,23 @@
+hg_export:
+    menu: Exports
+    list: Downloads and price lists
+    title: Exports
+    downloads: Downloads
+    published: Published files
+    name: Name
+    file: File
+    published_at: Last made
+    publish: Refresh
+    publish_all: Refresh all
+    enable: Switch on
+    disable: Switch off
+    inactive: off
+    download: Download
+    back: Back
+    'yes': 'yes'
+    'no': 'no'
+    flash:
+        published: The files are up to date.
+        failed: 'Failed: %export%. See the log for the details.'
+        enabled: 'Switched on: %export%'
+        disabled: 'Switched off: %export%, the file is deleted.'

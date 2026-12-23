@@ -1,0 +1,15 @@
+{% extends base_template %}
+
+{% block title %}{{ 'hg_export.title'|trans }}{% endblock %}
+
+{# the header of the Sonata pages puts it into its own navbar-brand #}
+{% block navbar_title %}{{ 'hg_export.title'|trans }}{% endblock %}
+
+{% block sonata_breadcrumb %}
+    <div class="hidden-xs">
+        <ol class="nav navbar-top-links breadcrumb">
+            <li><a href="{{ path('sonata_admin_dashboard') }}">{{ 'link_breadcrumb_dashboard'|trans({}, 'SonataAdminBundle')|raw }}</a></li>
+            <li class="active"><span>{{ 'hg_export.title'|trans }}</span></li>
+        </ol>
+    </div>
+{% endblock %}

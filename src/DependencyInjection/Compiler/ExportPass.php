@@ -1,0 +1,86 @@
+<?php
+
+namespace Hgabka\ExportBundle\DependencyInjection\Compiler;
+
+use Hgabka\ExportBundle\Attribute\AsExport;
+use Hgabka\ExportBundle\Export\ExportInterface;
+use Hgabka\ExportBundle\Export\Format;
+use Hgabka\ExportBundle\ExportRegistry;
+use ReflectionClass;
+use ReflectionException;
+use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
+use Symfony\Component\DependencyInjection\Compiler\ServiceLocatorTagPass;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
+use Symfony\Component\DependencyInjection\Reference;
+
+/**
+ * Collects the marked exports: a wrong or a double mark stops the build, not the download.
+ */
+class ExportPass implements CompilerPassInterface
+{
+    public const string TAG = 'hgabka_export.export';
+
+    /**
+     * @throws InvalidArgumentException
+     * @throws ReflectionException
+     */
+    public function process(ContainerBuilder $container): void
+    {
+        if (!$container->hasDefinition(ExportRegistry::class)) {
+            return;
+        }
+
+        $defaultRole = $container->getParameter('hgabka_export.default_role');
+        $services = $definitions = $files = [];
+        foreach (array_keys($container->findTaggedServiceIds(self::TAG, true)) as $id) {
+            $class = $container->getParameterBag()->resolveValue($container->getDefinition($id)->getClass() ?? $id);
+            $reflection = $container->getReflectionClass($class);
+            if (!$reflection instanceof ReflectionClass) {
+                continue;
+            }
+            $attribute = ($reflection->getAttributes(AsExport::class)[0] ?? null)?->newInstance();
+            if (null === $attribute) {
+                continue;
+            }
+
+            if (!$reflection->implementsInterface(ExportInterface::class)) {
+                throw new InvalidArgumentException(sprintf('%s is marked with AsExport but does not implement %s.', $class, ExportInterface::class));
+            }
+            if (1 !== preg_match('/^[a-z0-9_\-]+$/i', $attribute->code)) {
+                throw new InvalidArgumentException(sprintf('The code "%s" of %s: letters, digits, "_" and "-" only.', $attribute->code, $class));
+            }
+            if (isset($definitions[$attribute->code])) {
+                throw new InvalidArgumentException(sprintf('Two exports have the code "%s".', $attribute->code));
+            }
+            if ([] === $attribute->formats) {
+                throw new InvalidArgumentException(sprintf('The export "%s" has no format.', $attribute->code));
+            }
+            if (null !== $attribute->publish) {
+                if (1 !== preg_match('/^[\p{L}\p{N}_\-][\p{L}\p{N}_.\-]*$/u', $attribute->publish)) {
+                    throw new InvalidArgumentException(sprintf('The file "%s" of the export "%s" must be a plain file name.', $attribute->publish, $attribute->code));
+                }
+                if (isset($files[$attribute->publish])) {
+                    throw new InvalidArgumentException(sprintf('Two exports publish the file "%s".', $attribute->publish));
+                }
+                $files[$attribute->publish] = true;
+            }
+
+            $services[$attribute->code] = new Reference($id);
+            $definitions[$attribute->code] = [
+                'label' => $attribute->label,
+                'group' => $attribute->group,
+                'formats' => array_map(static fn (Format $format): string => $format->value, $attribute->formats),
+                'role' => $attribute->role ?? $defaultRole,
+                'publish' => $attribute->publish,
+            ];
+        }
+
+        uasort($definitions, static fn (array $a, array $b): int => [$a['group'], $a['label']] <=> [$b['group'], $b['label']]);
+
+        $container->getDefinition(ExportRegistry::class)
+            ->setArgument('$exports', ServiceLocatorTagPass::register($container, $services))
+            ->setArgument('$definitions', $definitions)
+        ;
+    }
+}

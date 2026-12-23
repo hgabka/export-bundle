@@ -1,0 +1,64 @@
+<?php
+
+use Hgabka\ExportBundle\Column\ValueReader;
+use Hgabka\ExportBundle\Command\PublishCommand;
+use Hgabka\ExportBundle\Exporter;
+use Hgabka\ExportBundle\ExportRegistry;
+use Hgabka\ExportBundle\Publish\ExportStateInterface;
+use Hgabka\ExportBundle\Publish\JsonFileState;
+use Hgabka\ExportBundle\Publish\Publisher;
+use Hgabka\ExportBundle\Writer\CsvOptions;
+use Hgabka\ExportBundle\Writer\CsvWriterFactory;
+use Hgabka\ExportBundle\Writer\JsonWriterFactory;
+use Hgabka\ExportBundle\Writer\TextValue;
+use Hgabka\ExportBundle\Writer\WriterFactoryInterface;
+use Hgabka\ExportBundle\Writer\WriterRegistry;
+use Hgabka\ExportBundle\Writer\XlsxWriterFactory;
+use Hgabka\ExportBundle\Writer\XmlWriterFactory;
+use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
+use Symfony\Component\PropertyAccess\PropertyAccessor;
+
+use function Symfony\Component\DependencyInjection\Loader\Configurator\inline_service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
+use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
+
+return static function (ContainerConfigurator $container): void {
+    $services = $container->services()
+        ->defaults()
+            ->autowire()
+            ->autoconfigure()
+    ;
+
+    $services->set(TextValue::class);
+    $services->set('hgabka_export.csv_options', CsvOptions::class)
+        ->arg('$delimiter', param('hgabka_export.csv.delimiter'))
+        ->arg('$bom', param('hgabka_export.csv.bom'))
+        ->arg('$encoding', param('hgabka_export.csv.encoding'))
+        ->arg('$escapeFormulas', param('hgabka_export.csv.escape_formulas'))
+    ;
+
+    // below the writers of the project (their priority is 0): those take over their format
+    foreach ([CsvWriterFactory::class, XlsxWriterFactory::class, XmlWriterFactory::class, JsonWriterFactory::class] as $factory) {
+        $definition = $services->set($factory)->autoconfigure(false)->tag(WriterFactoryInterface::TAG, ['priority' => -100]);
+        if (CsvWriterFactory::class === $factory) {
+            $definition->arg('$options', service('hgabka_export.csv_options'));
+        }
+    }
+    $services->set(WriterRegistry::class)->args([tagged_iterator(WriterFactoryInterface::TAG)]);
+
+    $services->set(ValueReader::class)->args([inline_service(PropertyAccessor::class)]);
+    $services->set(Exporter::class)->public();
+
+    // the exports are filled in by the ExportPass
+    $services->set(ExportRegistry::class)->args([inline_service(Symfony\Component\DependencyInjection\ServiceLocator::class)->args([[]])])->public();
+
+    $services->set(JsonFileState::class)->args([param('hgabka_export.publish.state_file')]);
+    $services->alias(ExportStateInterface::class, JsonFileState::class);
+    $services->set(Publisher::class)
+        ->arg('$directory', param('hgabka_export.publish.directory'))
+        ->arg('$webPath', param('hgabka_export.publish.web_path'))
+        ->public()
+    ;
+    $services->set(PublishCommand::class);
+};

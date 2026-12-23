@@ -1,0 +1,23 @@
+hg_export:
+    menu: Exportok
+    list: Letöltések és árlisták
+    title: Exportok
+    downloads: Letölthető exportok
+    published: Publikált fájlok
+    name: Név
+    file: Fájl
+    published_at: Utolsó frissítés
+    publish: Frissítés
+    publish_all: Mind frissítése
+    enable: Bekapcsolás
+    disable: Kikapcsolás
+    inactive: kikapcsolva
+    download: Letöltés
+    back: Vissza
+    'yes': igen
+    'no': nem
+    flash:
+        published: A frissítés elkészült.
+        failed: 'Nem sikerült: %export%. A részletek a naplóban vannak.'
+        enabled: 'Bekapcsolva: %export%'
+        disabled: 'Kikapcsolva: %export%, a fájl törlődött.'

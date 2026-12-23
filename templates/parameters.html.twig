@@ -1,0 +1,16 @@
+{% extends '@HgabkaExport/_page.html.twig' %}
+
+{% block sonata_admin_content %}
+    <div class="box box-primary">
+        <div class="box-header with-border">
+            <h3 class="box-title">{{ definition.label|trans }} ({{ format.value|upper }})</h3>
+        </div>
+        {{ form_start(form) }}
+            <div class="box-body">{{ form_widget(form) }}</div>
+            <div class="box-footer">
+                <button class="btn btn-primary" type="submit"><i class="fa fa-download" aria-hidden="true"></i> {{ 'hg_export.download'|trans }}</button>
+                <a class="btn btn-default" href="{{ path('hgabka_export_list') }}">{{ 'hg_export.back'|trans }}</a>
+            </div>
+        {{ form_end(form) }}
+    </div>
+{% endblock %}

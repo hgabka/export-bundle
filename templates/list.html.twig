@@ -1,0 +1,84 @@
+{% extends '@HgabkaExport/_page.html.twig' %}
+
+{% block sonata_admin_content %}
+    {% for group, definitions in downloads %}
+        <div class="box box-primary">
+            <div class="box-header with-border">
+                <h3 class="box-title">{{ group ? group|trans : 'hg_export.downloads'|trans }}</h3>
+            </div>
+            <div class="box-body no-padding">
+                <table class="table table-hover">
+                    <tbody>
+                        {% for definition in definitions %}
+                            <tr>
+                                <td style="vertical-align: middle;">{{ definition.label|trans }}</td>
+                                <td class="text-right">
+                                    {% for format in definition.formats %}
+                                        <a class="btn btn-default btn-sm" href="{{ path('hgabka_export_download', {code: definition.code, format: format.value}) }}"><i class="fa fa-download" aria-hidden="true"></i> {{ format.value|upper }}</a>
+                                    {% endfor %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endfor %}
+
+    {% if published %}
+        <form method="post" action="{{ path('hgabka_export_publish_all') }}" style="margin-bottom: 10px;">
+            <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
+            <button class="btn btn-primary" type="submit"><i class="fa fa-sync" aria-hidden="true"></i> {{ 'hg_export.publish_all'|trans }}</button>
+        </form>
+    {% endif %}
+
+    {% for group, items in published %}
+        <div class="box box-primary">
+            <div class="box-header with-border">
+                <h3 class="box-title">{{ group ? group|trans : 'hg_export.published'|trans }}</h3>
+            </div>
+            <div class="box-body no-padding">
+                <table class="table table-hover">
+                    <thead>
+                        <tr>
+                            <th>{{ 'hg_export.name'|trans }}</th>
+                            <th>{{ 'hg_export.file'|trans }}</th>
+                            <th>{{ 'hg_export.published_at'|trans }}</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in items %}
+                            <tr>
+                                <td style="vertical-align: middle;">
+                                    {{ item.definition.label|trans }}
+                                    {% if not item.active %}<span class="label label-default">{{ 'hg_export.inactive'|trans }}</span>{% endif %}
+                                </td>
+                                <td style="vertical-align: middle;">
+                                    {% if item.at %}
+                                        <a href="{{ app.request.basePath ~ item.url }}" target="_blank" rel="noopener">{{ item.definition.publish }}</a>
+                                    {% else %}
+                                        {{ item.definition.publish }}
+                                    {% endif %}
+                                </td>
+                                <td style="vertical-align: middle;">{{ item.at ? item.at|date('Y-m-d H:i') : '–' }}</td>
+                                <td class="text-right" style="white-space: nowrap;">
+                                    {% if item.active %}
+                                        <form method="post" action="{{ path('hgabka_export_publish', {code: item.definition.code}) }}" style="display: inline-block;">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
+                                            <button class="btn btn-default btn-sm" type="submit"><i class="fa fa-sync" aria-hidden="true"></i> {{ 'hg_export.publish'|trans }}</button>
+                                        </form>
+                                    {% endif %}
+                                    <form method="post" action="{{ path('hgabka_export_toggle', {code: item.definition.code}) }}" style="display: inline-block;">
+                                        <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
+                                        <button class="btn btn-default btn-sm" type="submit">{{ (item.active ? 'hg_export.disable' : 'hg_export.enable')|trans }}</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endfor %}
+{% endblock %}
