@@ -8,7 +8,6 @@ use Hgabka\ExportBundle\Tests\Support\TestKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
-use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 
 #[CoversClass(ExportController::class)]
 class AdminPageTest extends TestCase
@@ -85,14 +84,13 @@ class AdminPageTest extends TestCase
         self::assertTrue($client->getResponse()->isRedirect('/admin/exports'));
         self::assertFileExists($file);
 
-        $client->followRedirect();
+        $crawler = $client->followRedirect();
+        self::assertStringContainsString('The files are up to date.', $crawler->filter('.content')->text());
         $client->submitForm('Switch off');
         self::assertFileDoesNotExist($file);
 
-        /** @var FlashBagAwareSessionInterface $session */
-        $session = $client->getRequest()->getSession();
-        self::assertSame(['The files are up to date.', 'Switched off: Feed, the file is deleted.'], $session->getFlashBag()->peek('sonata_flash_success'));
-        $client->followRedirect();
+        $crawler = $client->followRedirect();
+        self::assertStringContainsString('Switched off: Feed', $crawler->filter('.content')->text());
         $client->submitForm('Switch on');
         self::assertFileExists($file);
     }
