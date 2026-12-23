@@ -4,7 +4,7 @@ Exportok Symfony projektekhez: **egy export egy osztály**, és ugyanaz az oszt�
 
 ## Telepítés
 
-PHP 8.4 és Symfony 7.3 vagy 8 kell hozzá. A csomag a GitHubról települ:
+PHP 8.4, Symfony 7.3 vagy 8 és PhpSpreadsheet 5 kell hozzá. A csomag a GitHubról települ:
 
 ```json
 "repositories": [
