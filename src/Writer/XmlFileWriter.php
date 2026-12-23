@@ -9,6 +9,7 @@ use InvalidArgumentException;
 use XMLWriter;
 
 use function is_array;
+use function is_string;
 
 use const FILE_APPEND;
 
@@ -94,7 +95,7 @@ final class XmlFileWriter implements WriterInterface
     private function node(string $name, mixed $value, Column $column): void
     {
         // for the column, at every level: an element with nothing in it is left out
-        if ($column->omitIfEmpty && $this->isEmpty($value)) {
+        if ($column->omitIfEmpty && $this->isEmpty($value, $column->trim)) {
             return;
         }
 
@@ -133,19 +134,19 @@ final class XmlFileWriter implements WriterInterface
     /**
      * No text, no attribute and no child that has any: 0 and false are values.
      */
-    private function isEmpty(mixed $value): bool
+    private function isEmpty(mixed $value, bool $trim): bool
     {
         if ($value instanceof XmlElement) {
-            return [] === $value->attributes && $this->isEmpty($value->value);
+            return [] === $value->attributes && $this->isEmpty($value->value, $trim);
         }
         if ($value instanceof XmlSequence) {
-            return $this->isEmpty($value->items);
+            return $this->isEmpty($value->items, $trim);
         }
         if (is_array($value)) {
-            return array_all($value, fn (mixed $item): bool => $this->isEmpty($item));
+            return array_all($value, fn (mixed $item): bool => $this->isEmpty($item, $trim));
         }
 
-        return null === $value || '' === $value;
+        return null === $value || '' === ($trim && is_string($value) ? trim($value) : $value);
     }
 
     /**

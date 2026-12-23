@@ -166,7 +166,7 @@ class ExporterTest extends TestCase
             public function source(ExportContext $context): iterable
             {
                 yield [
-                    'delivery' => [['id' => 'GLS', 'price' => 990, 'note' => ''], ['id' => 'MPL', 'price' => 0, 'note' => null]],
+                    'delivery' => [['id' => 'GLS', 'price' => 990, 'note' => ''], ['id' => 'MPL', 'price' => 0, 'note' => "  \n"]],
                     'kept' => [['note' => '']],
                     'wrapper' => ['item' => [['note' => ''], ['note' => null]]],
                     'shop' => new XmlElement(null, ['id' => 2]),

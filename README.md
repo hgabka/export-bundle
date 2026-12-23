@@ -291,19 +291,39 @@ A `Format::Xls` ugyanazt írja a régi bináris Excel formátumban (`.xls`), ugy
 
 ### XML
 
-Soronként egy elem, oszloponként egy gyerek; az elem neve az oszlop neve (vagy a `tag`). Egy Google-jellegű feed:
+Soronként egy elem, oszloponként egy gyerek; az elem neve az oszlop neve (vagy a `tag`). A dokumentum keretét az `XmlExportInterface::xmlOptions()` adja meg:
+
+| `XmlOptions` | jelentés | alapérték |
+|---|---|---|
+| `root` | a gyökérelem | `items` |
+| `row` | egy sor eleme | `item` |
+| `rootAttributes` | a gyökér attribútumai, itt adhatók meg a névterek is | `[]` |
+| `rowAttributes` | minden sor elemének attribútumai | `[]` |
+| `encoding` | pl. `ISO-8859-2` | `UTF-8` |
+| `preamble` | szöveges elemek a sorok előtt (`név => szöveg`) | `[]` |
+| `wrapper` | elem a gyökér és a sorok között (pl. RSS `channel`) | `null` |
+
+Az `Column` XML-re vonatkozó beállításai: `tag` (elemnév, névtér-előtaggal is), `cdata`, `omitIfEmpty`, `trim` (alapból be). A `cdata`, az `omitIfEmpty` és a `trim` az oszlop beágyazott elemeire is érvényes. Az `&`, `<` és társai maguktól kódolódnak, az XML-ben nem engedett vezérlőkarakterek kimaradnak, az érvénytelen elemnév hibát dob.
+
+#### Egy Google-jellegű feed
 
 ```php
 #[AsExport(code: 'google', label: 'Google feed', formats: [Format::Xml], publish: 'google.xml')]
 class GoogleFeed extends AbstractExport implements XmlExportInterface
 {
+    public function source(ExportContext $context): iterable
+    {
+        yield ['id' => 'A-1', 'name' => 'Rózsa & Jázmin', 'price' => 12990, 'images' => ['https://pelda.hu/1.jpg', 'https://pelda.hu/2.jpg'], 'ean' => '5991234567890'];
+        yield ['id' => 'A-2', 'name' => 'Levendula', 'price' => 8990, 'images' => [], 'ean' => ''];
+    }
+
     public function xmlOptions(): XmlOptions
     {
         return new XmlOptions(
             root: 'rss',
             row: 'item',
             rootAttributes: ['version' => '2.0', 'xmlns:g' => 'http://base.google.com/ns/1.0'],
-            preamble: ['title' => 'Webshop'],
+            preamble: ['title' => 'Webshop', 'link' => 'https://pelda.hu'],
             wrapper: 'channel',
         );
     }
@@ -314,57 +334,138 @@ class GoogleFeed extends AbstractExport implements XmlExportInterface
             ->add('id', tag: 'g:id')
             ->add('name', tag: 'g:title', cdata: true)
             // attribútum
-            ->add('price', tag: 'g:price', value: static fn (Product $p) => new XmlElement($p->getPrice(), ['currency' => 'HUF']))
+            ->add('price', tag: 'g:price', value: static fn (array $p): XmlElement => new XmlElement($p['price'], ['currency' => 'HUF']))
             // lista: az elem ismétlődik
-            ->add('images', tag: 'g:image_link', value: static fn (Product $p): array => $p->getImageUrls())
+            ->add('images', tag: 'g:image_link')
             // nevesített tömb: beágyazott elemek
             ->add('shipping', tag: 'g:shipping', value: static fn (): array => ['g:country' => 'HU', 'g:price' => '990 HUF'])
             ->add('gtin', tag: 'g:gtin', path: 'ean', omitIfEmpty: true)
         ;
     }
-
-    // source() ...
 }
 ```
 
-#### Ismétlődő blokkok, több szint
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:g="http://base.google.com/ns/1.0">
+ <channel>
+  <title>Webshop</title>
+  <link>https://pelda.hu</link>
+  <item>
+   <g:id>A-1</g:id>
+   <g:title><![CDATA[Rózsa & Jázmin]]></g:title>
+   <g:price currency="HUF">12990</g:price>
+   <g:image_link>https://pelda.hu/1.jpg</g:image_link>
+   <g:image_link>https://pelda.hu/2.jpg</g:image_link>
+   <g:shipping>
+    <g:country>HU</g:country>
+    <g:price>990 HUF</g:price>
+   </g:shipping>
+   <g:gtin>5991234567890</g:gtin>
+  </item>
+  <item>
+   <g:id>A-2</g:id>
+   <g:title><![CDATA[Levendula]]></g:title>
+   <g:price currency="HUF">8990</g:price>
+   <g:shipping>
+    <g:country>HU</g:country>
+    <g:price>990 HUF</g:price>
+   </g:shipping>
+  </item>
+ </channel>
+</rss>
+```
 
-A nevesített tömbből beágyazott elemek lesznek, a lista az elemet ismétli, tetszőleges mélységben. Attribútum bármelyik szinten `XmlElement`-tel adható.
+#### Több szint, ismétlődő blokkok
+
+A nevesített tömbből beágyazott elemek lesznek, a lista az elemet ismétli, tetszőleges mélységben. Attribútum bármelyik szinten `XmlElement`-tel adható. A lista mindig **azt az elemet ismétli, amelyik tartalmazza**; ha egy burkoló elemen belül váltakozó tageket kell megadott sorrendben felsorolni, `XmlSequence` való.
 
 ```php
 $columns
-    // két <DELIVERY>, mindkettőben ID és PRICE
+    // két <DELIVERY> blokk
     ->add('deliveries', tag: 'DELIVERY', value: static fn (): array => [
         ['ID' => 'GLS', 'PRICE' => 990],
         ['ID' => 'MPL', 'PRICE' => 1190],
     ])
-    // <Attributes><Attribute>…</Attribute><Attribute>…</Attribute></Attributes>
+    // ismétlődő blokkok egy burkoló elemen belül
     ->add('Attributes', value: static fn (): array => ['Attribute' => [
         ['AttributeName' => 'Nem', 'AttributeValue' => 'női'],
         ['AttributeName' => 'Típus', 'AttributeValue' => 'EDP'],
     ]])
-    // <shops default="2"><shop id="2"/></shops>
-    ->add('shops', value: static fn (): XmlElement => new XmlElement(['shop' => new XmlElement(null, ['id' => 2])], ['default' => 2]));
+    // attribútum a burkolón és a beágyazott, üres elemen
+    ->add('shops', value: static fn (): XmlElement => new XmlElement(
+        ['shop' => new XmlElement(null, ['id' => 2])],
+        ['default' => 2],
+    ))
+    // váltakozó tagek
+    ->add('Media', value: static fn (): XmlSequence => new XmlSequence([
+        ['Photo' => 'a.jpg'],
+        ['Video' => 'b.mp4'],
+        ['Photo' => 'c.jpg'],
+    ]));
 ```
 
-A lista mindig **azt az elemet ismétli, amelyik tartalmazza**. Ha egy burkoló elemen belül kell blokkokat sorolni, akár váltakozó tagekkel, `XmlSequence` való:
-
-```php
-// <Media><Photo>a.jpg</Photo><Video>b.mp4</Video><Photo>c.jpg</Photo></Media>
-->add('Media', value: static fn (): XmlSequence => new XmlSequence([
-    ['Photo' => 'a.jpg'],
-    ['Video' => 'b.mp4'],
-    ['Photo' => 'c.jpg'],
-]))
+```xml
+<DELIVERY>
+ <ID>GLS</ID>
+ <PRICE>990</PRICE>
+</DELIVERY>
+<DELIVERY>
+ <ID>MPL</ID>
+ <PRICE>1190</PRICE>
+</DELIVERY>
+<Attributes>
+ <Attribute>
+  <AttributeName>Nem</AttributeName>
+  <AttributeValue>női</AttributeValue>
+ </Attribute>
+ <Attribute>
+  <AttributeName>Típus</AttributeName>
+  <AttributeValue>EDP</AttributeValue>
+ </Attribute>
+</Attributes>
+<shops default="2">
+ <shop id="2"/>
+</shops>
+<Media>
+ <Photo>a.jpg</Photo>
+ <Video>b.mp4</Video>
+ <Photo>c.jpg</Photo>
+</Media>
 ```
 
-Ha minden blokk ugyanaz a tag, a rövidebb forma is elég: `['Photo' => ['a.jpg', 'c.jpg']]`.
-
-Üres elemhez `null` kell: az üres tömb (`[]`) egy elemet sem ír ki.
+Üres elemhez `null` kell (vagy `new XmlElement(null, [...])`): az üres tömb (`[]`) egy elemet sem ír ki.
 
 #### Üres tagek kihagyása
 
-Az `omitIfEmpty: true` az oszlop **minden szintjén** kihagyja azt az elemet, amelyben nincs se szöveg, se attribútum, se ilyet tartalmazó gyerek; a kiürült burkoló elem is kimarad. A `0` és a `false` értéknek számít.
+Az `omitIfEmpty: true` az oszlop **minden szintjén** kihagyja azt az elemet, amelyben nincs se szöveg, se attribútum, se ilyet tartalmazó gyerek; a kiürült burkoló elem is kimarad. A `0` és a `false` értéknek számít, a csak szóközből álló szöveg (`trim` mellett) üresnek.
+
+```php
+// a sor: ['offer' => ['code' => 'X1', 'note' => '', 'stock' => 0, 'gift' => ['name' => null]]]
+$columns->add('offer', omitIfEmpty: true);
+```
+
+`omitIfEmpty` nélkül:
+
+```xml
+<offer>
+ <code>X1</code>
+ <note/>
+ <stock>0</stock>
+ <gift>
+  <name/>
+ </gift>
+</offer>
+```
+
+`omitIfEmpty: true` mellett:
+
+```xml
+<offer>
+ <code>X1</code>
+ <stock>0</stock>
+</offer>
+```
 
 ### JSON
 
