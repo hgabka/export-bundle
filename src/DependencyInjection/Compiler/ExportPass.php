@@ -5,6 +5,7 @@ namespace Hgabka\ExportBundle\DependencyInjection\Compiler;
 use Hgabka\ExportBundle\Attribute\AsExport;
 use Hgabka\ExportBundle\Export\ExportInterface;
 use Hgabka\ExportBundle\Export\Format;
+use Hgabka\ExportBundle\Export\XmlExportInterface;
 use Hgabka\ExportBundle\ExportRegistry;
 use ReflectionClass;
 use ReflectionException;
@@ -53,7 +54,9 @@ class ExportPass implements CompilerPassInterface
             if (isset($definitions[$attribute->code])) {
                 throw new InvalidArgumentException(sprintf('Two exports have the code "%s".', $attribute->code));
             }
-            if ([] === $attribute->formats) {
+            // the values of an XML export (nested tags, attributes) mean nothing in a table
+            $formats = $attribute->formats ?? ($reflection->implementsInterface(XmlExportInterface::class) ? [Format::Xml] : [Format::Xlsx, Format::Csv]);
+            if ([] === $formats) {
                 throw new InvalidArgumentException(sprintf('The export "%s" has no format.', $attribute->code));
             }
             if (null !== $attribute->publish) {
@@ -70,7 +73,7 @@ class ExportPass implements CompilerPassInterface
             $definitions[$attribute->code] = [
                 'label' => $attribute->label,
                 'group' => $attribute->group,
-                'formats' => array_map(static fn (Format $format): string => $format->value, $attribute->formats),
+                'formats' => array_map(static fn (Format $format): string => $format->value, $formats),
                 'role' => $attribute->role ?? $defaultRole,
                 'publish' => $attribute->publish,
             ];

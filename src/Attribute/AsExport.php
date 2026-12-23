@@ -12,15 +12,16 @@ use Hgabka\ExportBundle\Export\Format;
 final readonly class AsExport
 {
     /**
-     * @param list<Format> $formats the offered ones; of a published export the first one is written
-     * @param ?string      $role    who may see it in the admin; empty: the default_role
-     * @param ?string      $publish the file name of a published export, e.g. "google.xml"
+     * @param ?list<Format> $formats the offered ones, the first one is what gets published; not given: XML for an
+     *                               XmlExportInterface, XLSX and CSV for the others
+     * @param ?string       $role    who may see it in the admin; empty: the default_role
+     * @param ?string       $publish the file name of a published export, e.g. "google.xml"
      */
     public function __construct(
         public string $code,
         public string $label,
         public string $group = '',
-        public array $formats = [Format::Xlsx, Format::Csv],
+        public ?array $formats = null,
         public ?string $role = null,
         public ?string $publish = null,
     ) {

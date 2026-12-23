@@ -4,6 +4,7 @@ namespace Hgabka\ExportBundle\Tests;
 
 use Hgabka\ExportBundle\DependencyInjection\Compiler\ExportPass;
 use Hgabka\ExportBundle\ExportRegistry;
+use Hgabka\ExportBundle\Tests\Fixtures\DefaultXmlExport;
 use Hgabka\ExportBundle\Tests\Fixtures\FeedExport;
 use Hgabka\ExportBundle\Tests\Fixtures\ProductExport;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -36,6 +37,20 @@ class ExportPassTest extends TestCase
         new ExportPass()->process($container);
 
         self::assertSame('ROLE_X', $registry->getArgument('$definitions')['feed']['role']);
+    }
+
+    public function testTheFormatsNotGivenFollowTheKindOfTheExport(): void
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('hgabka_export.default_role', 'ROLE_X');
+        $registry = $container->register(ExportRegistry::class);
+        $container->register('table', ProductExport::class)->addTag(ExportPass::TAG);
+        $container->register('xml', DefaultXmlExport::class)->addTag(ExportPass::TAG);
+        new ExportPass()->process($container);
+        $definitions = $registry->getArgument('$definitions');
+
+        self::assertSame(['xlsx', 'csv'], $definitions['products']['formats']);
+        self::assertSame(['xml'], $definitions['default_xml']['formats']);
     }
 
     public function testTheTranslationsHaveTheSameKeys(): void

@@ -78,7 +78,7 @@ Ennyi elég: az export megjelenik a `/admin/exports` oldalon XLSX és CSV gombba
 |---|---|
 | `code` | egyedi azonosító (betű, szám, `_`, `-`) |
 | `label`, `group` | név és csoport a felületen |
-| `formats` | a felajánlott formátumok, alapból `[Format::Xlsx, Format::Csv]` |
+| `formats` | csak ezek tölthetők le, a publikált fájl az első szerint készül; ha kimarad: `XmlExportInterface` esetén `[Format::Xml]`, egyébként `[Format::Xlsx, Format::Csv]` |
 | `role` | ki látja és töltheti le; üresen a `default_role` (`ROLE_SUPER_ADMIN`) |
 | `publish` | fájlnév: ettől lesz publikált export (lásd lent) |
 
@@ -220,6 +220,26 @@ final class PublishPriceListCommand extends Command
 Ha a ki/be állapotot máshol akarod tárolni, valósítsd meg az `ExportStateInterface`-t, és állítsd rá az aliast.
 
 ## Formátumok
+
+Egy export csak a `formats`-ban felsorolt formátumokban tölthető le: az admin listán csak ezekhez van gomb, és a letöltő útvonal is ellenőrzi.
+
+```php
+#[AsExport(code: 'google', label: 'Google feed', formats: [Format::Xml])]
+#[AsExport(code: 'orders', label: 'Rendelések', formats: [Format::Xlsx, Format::Xls])]
+```
+
+A beágyazott és ismétlődő értékek (tömb, `XmlElement`, `XmlSequence`) csak XML-ben (a tömb JSON-ban is) értelmesek; CSV-ben és Excelben az ilyen oszlop hibát dob. Ha egy exportnak XML és táblázatos formátum is kell, a `columns()` a készülő formátum szerint dönthet:
+
+```php
+public function columns(ColumnSet $columns, ExportContext $context): void
+{
+    if (Format::Xml === $context->format) {
+        $columns->add('images', tag: 'image'); // ismétlődő tagek
+    } else {
+        $columns->add('images', value: static fn (array $p): string => implode(', ', $p['images']));
+    }
+}
+```
 
 ### CSV
 
