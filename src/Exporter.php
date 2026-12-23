@@ -5,10 +5,12 @@ namespace Hgabka\ExportBundle;
 use Hgabka\ExportBundle\Column\Column;
 use Hgabka\ExportBundle\Column\ColumnSet;
 use Hgabka\ExportBundle\Column\ValueReader;
+use Hgabka\ExportBundle\Doctrine\EntityReleaser;
 use Hgabka\ExportBundle\Exception\ExportException;
 use Hgabka\ExportBundle\Export\ExportContext;
 use Hgabka\ExportBundle\Export\ExportInterface;
 use Hgabka\ExportBundle\Export\Format;
+use Hgabka\ExportBundle\Export\KeepsEntitiesInterface;
 use Hgabka\ExportBundle\Writer\Sheet;
 use Hgabka\ExportBundle\Writer\WriterRegistry;
 use InvalidArgumentException;
@@ -27,6 +29,7 @@ final readonly class Exporter
         private WriterRegistry $writers,
         private ValueReader $values,
         private ?TranslatorInterface $translator = null,
+        private ?EntityReleaser $releaser = null,
     ) {
     }
 
@@ -123,6 +126,8 @@ final readonly class Exporter
         $writer = $this->writers->create($context->format);
         $writer->open($path, new Sheet($columns, $export, $context));
 
+        $release = $export instanceof KeepsEntitiesInterface ? null : $this->releaser?->start();
+
         $number = 0;
         foreach ($export->source($context) as $row) {
             ++$number;
@@ -131,6 +136,9 @@ final readonly class Exporter
                 $values[] = $this->values->read($column, $row, $number);
             }
             $writer->write($values);
+            if (null !== $release) {
+                $release($number);
+            }
         }
         $writer->close();
 

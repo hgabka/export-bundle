@@ -31,6 +31,9 @@
         "symfony/translation-contracts": "^3.0"
     },
     "require-dev": {
+        "doctrine/dbal": "^4.0",
+        "doctrine/orm": "^3.0",
+        "doctrine/persistence": "^3.0|^4.0",
         "phpstan/phpstan": "^2.4",
         "phpunit/phpunit": "^11.0|^12.0|^13.0",
         "sonata-project/admin-bundle": "^4.0",
@@ -42,11 +45,13 @@
         "symfony/stimulus-bundle": "^2.0|^3.0",
         "symfony/translation": "^7.3|^8.0",
         "symfony/twig-bundle": "^7.3|^8.0",
+        "symfony/var-exporter": "^7.3|^8.0",
         "symfony/yaml": "^7.3|^8.0"
     },
     "suggest": {
         "sonata-project/admin-bundle": "For the download page of the admin",
         "symfony/form": "For exports asking for parameters on the download page",
+        "doctrine/orm": "The memory of long exports of entities stays flat",
         "hgabka/cron-bundle": "Publishes the files on a schedule"
     },
     "autoload": {

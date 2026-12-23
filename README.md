@@ -289,23 +289,28 @@ A `SpreadsheetExportInterface` PhpSpreadsheet-függő, cserénél ezeket kell á
 
 ## Memória
 
-A sorokat a bundle egyenként dolgozza fel, ezért a `source()` adjon generátort vagy `toIterable()`-t. A Doctrine entitásokat a bundle nem választja le; nagy exportnál ez a `source()` dolga, ha biztonságos:
+A CSV, XML és JSON soronként íródik a fájlba, a `source()` pedig adjon generátort vagy `toIterable()`-t. Az XLSX a PhpSpreadsheet miatt a memóriában épül fel.
 
-```php
-public function source(ExportContext $context): iterable
-{
-    foreach ($this->query()->toIterable() as $product) {
-        yield $product;
-        $this->entityManager->detach($product);
-    }
-}
-```
+**Doctrine entitások:** az export közben betöltött entitásokat (a kapcsolódókat is) a bundle 200 soronként leválasztja, így a memória nem nő a sorokkal. Ami az export előtt is be volt töltve (bejelentkezett felhasználó, amin a kérés dolgozik), az megmarad. A sűrűség a `detach_every`, a `0` kikapcsolja.
+
+Ha egy export módosítja és menti is az entitásait, valósítsa meg a `KeepsEntitiesInterface`-t: ennél nincs leválasztás.
+
+Mérés (soronként egy termék és a saját márkája, SQLite, PHP 8.5):
+
+| Sorok, formátum | leválasztás nélkül | leválasztással (200) |
+|---|---|---|
+| 5 000, CSV | +11 MB | +1,5 MB |
+| 20 000, CSV | +43 MB | +1,5 MB |
+| 20 000, XLSX | +102 MB | +58 MB |
+
+A számok az export alatti memóriacsúcs növekményei; a futási idő lényegében nem változott (CSV kb. 1 mp, XLSX kb. 3,4 mp 20 000 sorra). XLSX-nél a maradék maga a munkalap, ami a sorokkal tovább nő. Újramérés a bundle mappájában: `php bench/memory.php 20000 200 csv` (sorok, `detach_every`, formátum).
 
 ## Beállítás
 
 ```yaml
 hgabka_export:
     default_role: ROLE_SUPER_ADMIN
+    detach_every: 200
     publish:
         directory: '%kernel.project_dir%/public/export'
         web_path: /export

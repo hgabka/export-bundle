@@ -1,7 +1,9 @@
 <?php
 
 use Hgabka\ExportBundle\Column\ValueReader;
+use Doctrine\ORM\EntityManagerInterface;
 use Hgabka\ExportBundle\Command\PublishCommand;
+use Hgabka\ExportBundle\Doctrine\EntityReleaser;
 use Hgabka\ExportBundle\Exporter;
 use Hgabka\ExportBundle\ExportRegistry;
 use Hgabka\ExportBundle\Publish\ExportStateInterface;
@@ -15,6 +17,7 @@ use Hgabka\ExportBundle\Writer\WriterFactoryInterface;
 use Hgabka\ExportBundle\Writer\WriterRegistry;
 use Hgabka\ExportBundle\Writer\XlsxWriterFactory;
 use Hgabka\ExportBundle\Writer\XmlWriterFactory;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
 use Symfony\Component\PropertyAccess\PropertyAccessor;
 
@@ -23,7 +26,8 @@ use function Symfony\Component\DependencyInjection\Loader\Configurator\param;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\service;
 use function Symfony\Component\DependencyInjection\Loader\Configurator\tagged_iterator;
 
-return static function (ContainerConfigurator $container): void {
+return static function (ContainerConfigurator $container, ContainerBuilder $builder): void {
+    $bundles = (array) $builder->getParameter('kernel.bundles');
     $services = $container->services()
         ->defaults()
             ->autowire()
@@ -48,6 +52,9 @@ return static function (ContainerConfigurator $container): void {
     $services->set(WriterRegistry::class)->args([tagged_iterator(WriterFactoryInterface::TAG)]);
 
     $services->set(ValueReader::class)->args([inline_service(PropertyAccessor::class)]);
+    if (interface_exists(EntityManagerInterface::class) && array_key_exists('DoctrineBundle', $bundles)) {
+        $services->set(EntityReleaser::class)->arg('$every', param('hgabka_export.detach_every'));
+    }
     $services->set(Exporter::class)->public();
 
     // the exports are filled in by the ExportPass
