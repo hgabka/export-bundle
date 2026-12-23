@@ -237,7 +237,27 @@ class PartnerFeed extends ProductExport implements CsvExportInterface
 
 ### XLSX
 
-[PhpSpreadsheet](https://github.com/PHPOffice/PhpSpreadsheet)-tel: félkövér, rögzített fejléc, automatikus vagy megadott oszlopszélesség, számformátum, igazítás. A szöveg mindig szövegként kerül be (az EAN nem lesz szám, a `=...` nem lesz képlet), a számok és dátumok típusosan. Munkalapnév: `TitledExportInterface`.
+[PhpSpreadsheet](https://github.com/PHPOffice/PhpSpreadsheet)-tel: félkövér, rögzített fejléc, automatikus vagy megadott oszlopszélesség, számformátum, igazítás. A szöveg mindig szövegként kerül be (az EAN nem lesz szám, a `=...` nem lesz képlet), a számok és dátumok típusosan.
+
+#### Munkalap neve
+
+```php
+use Hgabka\ExportBundle\Export\TitledExportInterface;
+
+class OrderExport extends AbstractExport implements TitledExportInterface
+{
+    public function sheetTitle(ExportContext $context): string
+    {
+        return 'Rendelések ' . $context->get('year'); // lehet paraméterfüggő
+    }
+
+    // source(), columns() ...
+}
+```
+
+Az Excel legfeljebb 31 karaktert enged, a többi levágódik; a tiltott jelek (`* : / \ ? [ ]`) helyére szóköz kerül. Enélkül a lap neve `Worksheet`.
+
+#### Formázás
 
 Egy oszlop formázása a `style` paraméterrel adható meg (PhpSpreadsheet stílustömb). A fejléc alatti cellákra vonatkozik, az oszloppal együtt mozog (átrendezés, öröklés), a többi formátum figyelmen kívül hagyja:
 
