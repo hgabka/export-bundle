@@ -226,6 +226,47 @@ class ExporterTest extends TestCase
         self::assertStringNotContainsString('<empty', (string) file_get_contents($path));
     }
 
+    public function testXls(): void
+    {
+        $path = $this->directory . '/a.xls';
+        TestExporter::create()->toFile(new ProductExport(), $path, Format::Xls);
+
+        self::assertSame('Xls', IOFactory::identify($path));
+        self::assertSame('Árvíz', IOFactory::load($path)->getActiveSheet()->getCell('A2')->getValue());
+    }
+
+    public function testNestedXmlValuesAreTrimmedAndCdataKeepsWhatTheEncodingLacks(): void
+    {
+        $export = new class extends AbstractExport implements XmlExportInterface {
+            public function source(ExportContext $context): iterable
+            {
+                yield ['nested' => ['a' => "  x \n", 'b' => [' y ']], 'raw' => ['a' => ' z '], 'price' => 'ár € 😀', 'plain' => 'árvíz'];
+            }
+
+            public function columns(ColumnSet $columns, ExportContext $context): void
+            {
+                $columns->add('nested')->add('raw', trim: false)->add('price', cdata: true)->add('plain', cdata: true);
+            }
+
+            public function xmlOptions(): XmlOptions
+            {
+                return new XmlOptions(encoding: 'ISO-8859-2');
+            }
+        };
+        $path = $this->directory . '/a.xml';
+        TestExporter::create()->toFile($export, $path, Format::Xml);
+        $xml = simplexml_load_file($path);
+
+        self::assertNotFalse($xml);
+        self::assertSame('x', (string) $xml->item->nested->a);
+        self::assertSame('y', (string) $xml->item->nested->b);
+        self::assertSame(' z ', (string) $xml->item->raw->a);
+        self::assertSame('ár € 😀', (string) $xml->item->price);
+        self::assertSame('árvíz', (string) $xml->item->plain);
+        // what the encoding has stays a CDATA section
+        self::assertSame(1, substr_count((string) file_get_contents($path), '<![CDATA['));
+    }
+
     public function testManyXmlRowsAreAllThere(): void
     {
         $export = new class extends AbstractExport {

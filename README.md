@@ -1,6 +1,6 @@
 # hgabka/export-bundle
 
-Exportok Symfony projektekhez: **egy export egy osztály**, és ugyanaz az osztály kiírható CSV-ként, XLSX-ként, XML-ként vagy JSON-ként. Letölthető kérésre, vagy fix helyre mentett fájlként (árlista, feed) frissíthető. Sonata Admin mellett letöltő felületet is ad. Adatbázistáblát nem hoz létre.
+Exportok Symfony projektekhez: **egy export egy osztály**, és ugyanaz az osztály kiírható CSV-ként, XLSX-ként (vagy régi XLS-ként), XML-ként vagy JSON-ként. Letölthető kérésre, vagy fix helyre mentett fájlként (árlista, feed) frissíthető. Sonata Admin mellett letöltő felületet is ad. Adatbázistáblát nem hoz létre.
 
 ## Telepítés
 
@@ -281,6 +281,14 @@ class StyledExport extends ProductExport implements SpreadsheetExportInterface
 
 A teljes munkalap a memóriában épül fel, nagyon nagy exportnál ez korlát lehet.
 
+#### Régi XLS
+
+A `Format::Xls` ugyanazt írja a régi bináris Excel formátumban (`.xls`), ugyanazokkal a formázásokkal; egy munkalapon legfeljebb 65 535 sor fér el.
+
+```php
+#[AsExport(code: 'pricelist_xls', label: 'Árlista (XLS)', formats: [Format::Xls], publish: 'arlista.xls')]
+```
+
 ### XML
 
 Soronként egy elem, oszloponként egy gyerek; az elem neve az oszlop neve (vagy a `tag`). Egy Google-jellegű feed:
@@ -382,6 +390,10 @@ final class OpenSpoutWriterFactory implements WriterFactoryInterface
 ```
 
 A `SpreadsheetExportInterface` PhpSpreadsheet-függő, cserénél ezeket kell átnézni.
+
+## Futási idő
+
+Az export idejére a bundle kikapcsolja a PHP időkorlátját (`set_time_limit(0)`), így webről indítva sem szakad meg félúton. A webszerver vagy proxy saját időkorlátja ettől még érvényes: nagyon sok vagy nagyon nagy árlistát a parancs vagy a cron készítsen.
 
 ## Memória
 

@@ -124,7 +124,8 @@ final class XmlFileWriter implements WriterInterface
                 $this->node((string) $child, $item, $column);
             }
         } else {
-            $this->content(($this->text)($value, $column), $column->cdata);
+            $text = ($this->text)($value, $column);
+            $this->content($column->trim ? trim($text) : $text, $column->cdata);
         }
         $this->writer()->endElement();
     }
@@ -182,7 +183,8 @@ final class XmlFileWriter implements WriterInterface
         if ('' === $text) {
             return;
         }
-        if (!$cdata) {
+        // inside CDATA a character that the encoding does not have cannot be written as &#...;, only in plain text
+        if (!$cdata || !$this->fits($text)) {
             $this->writer()->text($text);
 
             return;
@@ -191,6 +193,16 @@ final class XmlFileWriter implements WriterInterface
         foreach (preg_split('/(?<=]])(?=>)/', $text) ?: [] as $part) {
             $this->writer()->writeCdata($part);
         }
+    }
+
+    private function fits(string $text): bool
+    {
+        $encoding = $this->options->encoding;
+        if ('UTF-8' === strtoupper($encoding)) {
+            return true;
+        }
+
+        return mb_convert_encoding(mb_convert_encoding($text, $encoding, 'UTF-8'), 'UTF-8', $encoding) === $text;
     }
 
     /**

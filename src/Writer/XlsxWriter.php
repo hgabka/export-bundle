@@ -5,6 +5,7 @@ namespace Hgabka\ExportBundle\Writer;
 use DateTimeInterface;
 use Hgabka\ExportBundle\Column\Column;
 use Hgabka\ExportBundle\Exception\ExportException;
+use Hgabka\ExportBundle\Export\Format;
 use Hgabka\ExportBundle\Export\SpreadsheetExportInterface;
 use Hgabka\ExportBundle\Export\TitledExportInterface;
 use InvalidArgumentException;
@@ -15,6 +16,7 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Writer\Xls;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 
 use function count;
@@ -34,8 +36,13 @@ final class XlsxWriter implements WriterInterface
 
     private int $row = 1;
 
-    public function __construct(private readonly TextValue $text)
-    {
+    /**
+     * @param Format $format Xlsx or Xls
+     */
+    public function __construct(
+        private readonly TextValue $text,
+        private readonly Format $format = Format::Xlsx,
+    ) {
     }
 
     public function open(string $path, Sheet $sheet): void
@@ -68,6 +75,9 @@ final class XlsxWriter implements WriterInterface
     public function write(array $values): void
     {
         ++$this->row;
+        if (Format::Xls === $this->format && $this->row > 65536) {
+            throw new ExportException('An .xls sheet holds 65535 rows, use XLSX or CSV.');
+        }
 
         try {
             $worksheet = $this->spreadsheet()->getActiveSheet();
@@ -100,7 +110,8 @@ final class XlsxWriter implements WriterInterface
 
         try {
             $this->style();
-            new Xlsx($this->spreadsheet)->save($this->path);
+            $writer = Format::Xls === $this->format ? new Xls($this->spreadsheet) : new Xlsx($this->spreadsheet);
+            $writer->save($this->path);
         } catch (SpreadsheetException $e) {
             throw new ExportException('The spreadsheet could not be saved: ' . $e->getMessage(), 0, $e);
         } finally {

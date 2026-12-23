@@ -15,6 +15,7 @@ use Hgabka\ExportBundle\Writer\JsonWriterFactory;
 use Hgabka\ExportBundle\Writer\TextValue;
 use Hgabka\ExportBundle\Writer\WriterFactoryInterface;
 use Hgabka\ExportBundle\Writer\WriterRegistry;
+use Hgabka\ExportBundle\Writer\XlsWriterFactory;
 use Hgabka\ExportBundle\Writer\XlsxWriterFactory;
 use Hgabka\ExportBundle\Writer\XmlWriterFactory;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -43,7 +44,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     ;
 
     // below the writers of the project (their priority is 0): those take over their format
-    foreach ([CsvWriterFactory::class, XlsxWriterFactory::class, XmlWriterFactory::class, JsonWriterFactory::class] as $factory) {
+    foreach ([CsvWriterFactory::class, XlsxWriterFactory::class, XlsWriterFactory::class, XmlWriterFactory::class, JsonWriterFactory::class] as $factory) {
         $definition = $services->set($factory)->autoconfigure(false)->tag(WriterFactoryInterface::TAG, ['priority' => -100]);
         if (CsvWriterFactory::class === $factory) {
             $definition->arg('$options', service('hgabka_export.csv_options'));

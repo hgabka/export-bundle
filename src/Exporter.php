@@ -22,6 +22,7 @@ use Symfony\Contracts\Translation\TranslatorInterface;
 use Throwable;
 
 use function dirname;
+use function function_exists;
 
 final readonly class Exporter
 {
@@ -127,6 +128,11 @@ final readonly class Exporter
         $writer->open($path, new Sheet($columns, $export, $context));
 
         $release = $export instanceof KeepsEntitiesInterface ? null : $this->releaser?->start();
+
+        // a long export must not be cut off by the time limit of a web request
+        if (function_exists('set_time_limit')) {
+            @set_time_limit(0);
+        }
 
         $number = 0;
         foreach ($export->source($context) as $row) {

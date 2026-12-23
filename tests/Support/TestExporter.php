@@ -9,6 +9,7 @@ use Hgabka\ExportBundle\Writer\CsvOptions;
 use Hgabka\ExportBundle\Writer\JsonWriterFactory;
 use Hgabka\ExportBundle\Writer\TextValue;
 use Hgabka\ExportBundle\Writer\WriterRegistry;
+use Hgabka\ExportBundle\Writer\XlsWriterFactory;
 use Hgabka\ExportBundle\Writer\XlsxWriterFactory;
 use Hgabka\ExportBundle\Writer\XmlWriterFactory;
 use Symfony\Component\PropertyAccess\PropertyAccess;
@@ -23,7 +24,7 @@ final class TestExporter
         $text = new TextValue();
 
         return new Exporter(
-            new WriterRegistry([new CsvWriterFactory($text, new CsvOptions()), new XlsxWriterFactory($text), new XmlWriterFactory($text), new JsonWriterFactory()]),
+            new WriterRegistry([new CsvWriterFactory($text, new CsvOptions()), new XlsxWriterFactory($text), new XlsWriterFactory($text), new XmlWriterFactory($text), new JsonWriterFactory()]),
             new ValueReader(PropertyAccess::createPropertyAccessor()),
         );
     }
