@@ -16,7 +16,12 @@ hg_export:
     back: Back
     'yes': 'yes'
     'no': 'no'
+    search: Search
+    clear_search: Show all
+    no_match: Nothing matches.
+    publish_selected: Refresh selected
     flash:
+        nothing_selected: Nothing is selected.
         published: The files are up to date.
         failed: 'Failed: %export%. See the log for the details.'
         enabled: 'Switched on: %export%'

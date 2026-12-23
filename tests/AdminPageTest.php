@@ -95,6 +95,40 @@ class AdminPageTest extends TestCase
         self::assertFileExists($file);
     }
 
+    public function testSearch(): void
+    {
+        $client = $this->client('admin');
+        $crawler = $client->request('GET', '/admin/exports?q=FEED.x');
+        $text = $crawler->filter('.content')->text();
+        self::assertStringContainsString('feed.xml', $text);
+        self::assertStringNotContainsString('Products', $text);
+        // "all" is offered although the search hides the others
+        self::assertStringContainsString('Refresh all', $text);
+
+        $crawler = $client->request('GET', '/admin/exports?q=nothing-like-this');
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+        self::assertStringContainsString('Nothing matches.', $crawler->filter('.content')->text());
+    }
+
+    public function testRefreshSelected(): void
+    {
+        $client = $this->client('admin');
+        $file = $this->directory . '/public/export/feed.xml';
+
+        $client->request('GET', '/admin/exports');
+        $client->submitForm('Refresh selected');
+        self::assertFileDoesNotExist($file);
+        $crawler = $client->followRedirect();
+        self::assertStringContainsString('Nothing is selected.', $crawler->filter('.content')->text());
+
+        $form = $crawler->selectButton('Refresh selected')->form();
+        $field = $form['codes'];
+        self::assertIsArray($field);
+        $field[0]->tick();
+        $client->submit($form);
+        self::assertFileExists($file);
+    }
+
     public function testAChangeNeedsTheToken(): void
     {
         $client = $this->client('admin');

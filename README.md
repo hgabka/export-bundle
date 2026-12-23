@@ -166,7 +166,7 @@ bin/console hgabka:export:publish              # mind
 bin/console hgabka:export:publish pricelist    # csak ez
 ```
 
-A felületen frissíthető (egyenként vagy mind), ki- és bekapcsolható (kikapcsoláskor a fájl törlődik), és látszik az utolsó frissítés ideje. Ha egy export hibázik, a régi fájlja marad, a többi pedig elkészül; a parancs ilyenkor hibakóddal lép ki.
+A felületen lehet névre, csoportra vagy fájlnévre keresni. Frissíteni lehet egyenként, a kijelölteket vagy mindet; egy árlista ki- és bekapcsolható (kikapcsoláskor a fájl törlődik), és látszik az utolsó frissítés ideje. Ha egy export hibázik, a régi fájlja marad, a többi pedig elkészül; a parancs ilyenkor hibakóddal lép ki.
 
 Kódból, például árváltozás után:
 

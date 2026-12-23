@@ -16,7 +16,12 @@ hg_export:
     back: Vissza
     'yes': igen
     'no': nem
+    search: Keresés
+    clear_search: Mind látszik
+    no_match: Nincs találat.
+    publish_selected: Kijelöltek frissítése
     flash:
+        nothing_selected: Nincs kijelölve egy árlista sem.
         published: A frissítés elkészült.
         failed: 'Nem sikerült: %export%. A részletek a naplóban vannak.'
         enabled: 'Bekapcsolva: %export%'

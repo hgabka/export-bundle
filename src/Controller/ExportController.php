@@ -69,10 +69,19 @@ final readonly class ExportController
      * @throws ExportException
      * @throws Throwable
      */
-    public function list(): Response
+    public function list(Request $request): Response
     {
+        $granted = $this->granted();
+        if ([] === $granted) {
+            throw new AccessDeniedException();
+        }
+
+        $query = trim($request->query->getString('q'));
         $downloads = $published = [];
-        foreach ($this->granted() as $code => $definition) {
+        foreach ($granted as $code => $definition) {
+            if ('' !== $query && !$this->matches($definition, $query)) {
+                continue;
+            }
             if (null === $definition->publish) {
                 $downloads[$definition->group][] = $definition;
 
@@ -85,14 +94,13 @@ final readonly class ExportController
                 'url' => $this->publisher->url($code),
             ];
         }
-        if ([] === $downloads && [] === $published) {
-            throw new AccessDeniedException();
-        }
 
         return new Response($this->twig->render('@HgabkaExport/list.html.twig', [
             'base_template' => $this->templates->getTemplate('layout'),
             'downloads' => $downloads,
             'published' => $published,
+            'query' => $query,
+            'has_published' => [] !== array_intersect_key($granted, $this->registry->published()),
         ]));
     }
 
@@ -153,14 +161,33 @@ final readonly class ExportController
             $codes = array_keys(array_intersect_key($this->granted(), $this->registry->published()));
         }
 
-        // publishAll with no code means all of them: nothing granted must publish nothing
-        $results = [] === $codes ? [] : $this->publisher->publishAll(...array_map('strval', $codes));
-        $failed = array_filter($results, static fn ($result): bool => null !== $result->error);
-        foreach ($failed as $result) {
-            $this->flash($request, 'danger', 'hg_export.flash.failed', ['%export%' => $this->label($result->code)]);
-        }
-        if (count($failed) < count($results)) {
-            $this->flash($request, 'success', 'hg_export.flash.published');
+        $this->publishCodes($request, $codes);
+
+        return $this->back();
+    }
+
+    /**
+     * Makes the ticked files again.
+     *
+     * @throws AccessDeniedException
+     * @throws BadRequestException
+     * @throws SessionNotFoundException
+     * @throws InvalidArgumentException
+     * @throws InvalidParameterException
+     * @throws MissingMandatoryParametersException
+     * @throws RouteNotFoundException
+     */
+    public function publishSelected(Request $request): RedirectResponse
+    {
+        $this->checkToken($request);
+        // only what exists and the user may see, whatever the request names
+        $allowed = array_intersect_key($this->granted(), $this->registry->published());
+        $codes = array_keys(array_intersect_key($allowed, array_flip(array_filter($request->request->all('codes'), 'is_string'))));
+
+        if ([] === $codes) {
+            $this->flash($request, 'info', 'hg_export.flash.nothing_selected');
+        } else {
+            $this->publishCodes($request, $codes);
         }
 
         return $this->back();
@@ -189,6 +216,37 @@ final readonly class ExportController
         }
 
         return $this->back();
+    }
+
+    /**
+     * @param list<int|string> $codes
+     *
+     * @throws SessionNotFoundException
+     * @throws InvalidArgumentException
+     */
+    private function publishCodes(Request $request, array $codes): void
+    {
+        // publishAll with no code means all of them: nothing granted must publish nothing
+        $results = [] === $codes ? [] : $this->publisher->publishAll(...array_map('strval', $codes));
+        $failed = array_filter($results, static fn ($result): bool => null !== $result->error);
+        foreach ($failed as $result) {
+            $this->flash($request, 'danger', 'hg_export.flash.failed', ['%export%' => $this->label($result->code)]);
+        }
+        if (count($failed) < count($results)) {
+            $this->flash($request, 'success', 'hg_export.flash.published');
+        }
+    }
+
+    /**
+     * In the name as it is shown, the group or the file name; upper and lower case are the same.
+     *
+     * @throws InvalidArgumentException
+     */
+    private function matches(ExportDefinition $definition, string $query): bool
+    {
+        $texts = [$this->translator->trans($definition->label), '' === $definition->group ? '' : $this->translator->trans($definition->group), (string) $definition->publish];
+
+        return array_any($texts, static fn (string $text): bool => false !== mb_stripos($text, $query));
     }
 
     /**

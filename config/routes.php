@@ -8,6 +8,7 @@ return static function (RoutingConfigurator $routes): void {
     $routes->add('hgabka_export_list', '/exports')->controller([ExportController::class, 'list'])->methods(['GET']);
     $routes->add('hgabka_export_download', '/exports/{code}/download.{format}')->controller([ExportController::class, 'download'])->methods(['GET', 'POST']);
     $routes->add('hgabka_export_publish_all', '/exports/publish')->controller([ExportController::class, 'publish'])->methods(['POST']);
+    $routes->add('hgabka_export_publish_selected', '/exports/publish-selected')->controller([ExportController::class, 'publishSelected'])->methods(['POST']);
     $routes->add('hgabka_export_publish', '/exports/{code}/publish')->controller([ExportController::class, 'publish'])->methods(['POST']);
     $routes->add('hgabka_export_toggle', '/exports/{code}/toggle')->controller([ExportController::class, 'toggle'])->methods(['POST']);
 };
