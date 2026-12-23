@@ -20,6 +20,7 @@ use Hgabka\ExportBundle\Tests\Support\TestExporter;
 use Hgabka\ExportBundle\Writer\CsvOptions;
 use Hgabka\ExportBundle\Writer\XmlElement;
 use Hgabka\ExportBundle\Writer\XmlOptions;
+use Hgabka\ExportBundle\Writer\XmlSequence;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -200,6 +201,29 @@ class ExporterTest extends TestCase
         self::assertCount(0, $item->wrapper);
         self::assertSame('2', (string) $item->shop['id']);
         self::assertCount(0, $item->gone);
+    }
+
+    public function testXmlSequenceKeepsTheOrderOfRepeatedTags(): void
+    {
+        $export = new class extends AbstractExport {
+            public function source(ExportContext $context): iterable
+            {
+                yield [
+                    'media' => new XmlElement(new XmlSequence([['photo' => 'a'], ['video' => 'b'], ['photo' => new XmlElement('c', ['main' => 1])], ['photo' => '']]), ['count' => 3]),
+                    'empty' => new XmlSequence([['photo' => '']]),
+                ];
+            }
+
+            public function columns(ColumnSet $columns, ExportContext $context): void
+            {
+                $columns->add('media', omitIfEmpty: true)->add('empty', omitIfEmpty: true);
+            }
+        };
+        $path = $this->directory . '/a.xml';
+        TestExporter::create()->toFile($export, $path, Format::Xml);
+
+        self::assertStringContainsString('<media count="3"><photo>a</photo><video>b</video><photo main="1">c</photo></media>', (string) preg_replace('/>\s+</', '><', (string) file_get_contents($path)));
+        self::assertStringNotContainsString('<empty', (string) file_get_contents($path));
     }
 
     public function testManyXmlRowsAreAllThere(): void

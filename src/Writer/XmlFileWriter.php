@@ -113,7 +113,13 @@ final class XmlFileWriter implements WriterInterface
         }
 
         $this->start($name, $attributes);
-        if (is_array($value)) {
+        if ($value instanceof XmlSequence) {
+            foreach ($value->items as $item) {
+                foreach ($item as $child => $content) {
+                    $this->node((string) $child, $content, $column);
+                }
+            }
+        } elseif (is_array($value)) {
             foreach ($value as $child => $item) {
                 $this->node((string) $child, $item, $column);
             }
@@ -130,6 +136,9 @@ final class XmlFileWriter implements WriterInterface
     {
         if ($value instanceof XmlElement) {
             return [] === $value->attributes && $this->isEmpty($value->value);
+        }
+        if ($value instanceof XmlSequence) {
+            return $this->isEmpty($value->items);
         }
         if (is_array($value)) {
             return array_all($value, fn (mixed $item): bool => $this->isEmpty($item));

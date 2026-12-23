@@ -339,6 +339,19 @@ $columns
     ->add('shops', value: static fn (): XmlElement => new XmlElement(['shop' => new XmlElement(null, ['id' => 2])], ['default' => 2]));
 ```
 
+A lista mindig **azt az elemet ismétli, amelyik tartalmazza**. Ha egy burkoló elemen belül kell blokkokat sorolni, akár váltakozó tagekkel, `XmlSequence` való:
+
+```php
+// <Media><Photo>a.jpg</Photo><Video>b.mp4</Video><Photo>c.jpg</Photo></Media>
+->add('Media', value: static fn (): XmlSequence => new XmlSequence([
+    ['Photo' => 'a.jpg'],
+    ['Video' => 'b.mp4'],
+    ['Photo' => 'c.jpg'],
+]))
+```
+
+Ha minden blokk ugyanaz a tag, a rövidebb forma is elég: `['Photo' => ['a.jpg', 'c.jpg']]`.
+
 Üres elemhez `null` kell: az üres tömb (`[]`) egy elemet sem ír ki.
 
 #### Üres tagek kihagyása
