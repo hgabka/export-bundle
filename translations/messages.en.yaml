@@ -20,6 +20,8 @@ hg_export:
     clear_search: Show all
     no_match: Nothing matches.
     publish_selected: Refresh selected
+    cron:
+        publish: Makes the price lists and other published export files again
     flash:
         nothing_selected: Nothing is selected.
         published: The files are up to date.

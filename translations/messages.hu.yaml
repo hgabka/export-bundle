@@ -20,6 +20,8 @@ hg_export:
     clear_search: Mind látszik
     no_match: Nincs találat.
     publish_selected: Kijelöltek frissítése
+    cron:
+        publish: Az árlisták és más publikált export fájlok frissítése
     flash:
         nothing_selected: Nincs kijelölve egy árlista sem.
         published: A frissítés elkészült.

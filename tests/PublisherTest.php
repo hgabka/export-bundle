@@ -12,8 +12,10 @@ use Hgabka\ExportBundle\Tests\Fixtures\FeedExport;
 use Hgabka\ExportBundle\Tests\Fixtures\ProductExport;
 use Hgabka\ExportBundle\Tests\Support\TemporaryDirectory;
 use Hgabka\ExportBundle\Tests\Support\TestExporter;
+use Hgabka\UtilsBundle\Attribute\AsCronJob;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 use Symfony\Component\Console\Tester\CommandTester;
 use Symfony\Component\DependencyInjection\ServiceLocator;
 
@@ -38,6 +40,14 @@ class PublisherTest extends TestCase
 
         $publisher->setActive('feed', true);
         self::assertFileExists($publisher->path('feed'));
+    }
+
+    public function testTheCommandIsADailyJobOfTheCronBundle(): void
+    {
+        $marks = new ReflectionClass(PublishCommand::class)->getAttributes(AsCronJob::class);
+
+        self::assertCount(1, $marks);
+        self::assertSame('@daily', $marks[0]->newInstance()->schedule);
     }
 
     public function testAnExportWithoutAFileCannotBePublished(): void

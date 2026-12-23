@@ -177,13 +177,42 @@ $this->publisher->publish('pricelist');   // null: ki van kapcsolva
 $this->publisher->url('pricelist');       // /export/arlista.csv
 ```
 
-Időzítés a [hgabka/cron-bundle](https://github.com/hgabka/cron-bundle)-lel:
+### Időzítés
+
+[hgabka/cron-bundle](https://github.com/hgabka/cron-bundle) mellett a `hgabka:export:publish` beállítás nélkül feladat: **naponta egyszer** minden publikált exportot frissít, és az adminban is megjelenik. A parancs az `#[AsCronJob]` attribútummal van megjelölve; cron-bundle nélkül ennek nincs hatása.
+
+Más ütemezés vagy kikapcsolás YAML-ból:
 
 ```yaml
 hgabka_cron:
     jobs:
         hgabka:export:publish:
-            schedule: '0 * * * *'
+            schedule: '0 * * * *'   # óránként
+        # vagy: hgabka:export:publish: false
+```
+
+Ha egy árlistának külön ütemezés kell, saját parancsot lehet rá jelölni:
+
+```php
+use Hgabka\ExportBundle\Publish\Publisher;
+use Hgabka\UtilsBundle\Attribute\AsCronJob;
+
+#[AsCommand(name: 'app:pricelist:publish')]
+#[AsCronJob(schedule: '*/15 * * * *')]
+final class PublishPriceListCommand extends Command
+{
+    public function __construct(private readonly Publisher $publisher)
+    {
+        parent::__construct();
+    }
+
+    protected function execute(InputInterface $input, OutputInterface $output): int
+    {
+        $this->publisher->publish('pricelist');
+
+        return self::SUCCESS;
+    }
+}
 ```
 
 **Deploy:** a célkönyvtár (`public/export`) és az állapotfájl (`var/export/state.json`) maradjon meg a kiadások között (Deployernél `shared_dirs`: `public/export`, `var/export`).

@@ -3,6 +3,7 @@
 namespace Hgabka\ExportBundle\Command;
 
 use Hgabka\ExportBundle\Publish\Publisher;
+use Hgabka\UtilsBundle\Attribute\AsCronJob;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Exception\InvalidArgumentException;
@@ -13,6 +14,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(name: 'hgabka:export:publish', description: 'Makes the published export files again')]
+#[AsCronJob(schedule: '@daily', description: 'hg_export.cron.publish')]
 class PublishCommand extends Command
 {
     /**
