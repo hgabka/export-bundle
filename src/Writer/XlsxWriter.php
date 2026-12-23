@@ -131,6 +131,10 @@ final class XlsxWriter implements WriterInterface
                 if (null !== $column->numberFormat) {
                     $range->getNumberFormat()->setFormatCode($column->numberFormat);
                 }
+                // after the others: what the style says wins
+                if (null !== $column->style) {
+                    $range->applyFromArray($column->style);
+                }
             }
 
             if (null !== $column->width) {

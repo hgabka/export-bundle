@@ -210,7 +210,15 @@ class PartnerFeed extends ProductExport implements CsvExportInterface
 
 [PhpSpreadsheet](https://github.com/PHPOffice/PhpSpreadsheet)-tel: félkövér, rögzített fejléc, automatikus vagy megadott oszlopszélesség, számformátum, igazítás. A szöveg mindig szövegként kerül be (az EAN nem lesz szám, a `=...` nem lesz képlet), a számok és dátumok típusosan. Munkalapnév: `TitledExportInterface`.
 
-Egyedi formázás:
+Egy oszlop formázása a `style` paraméterrel adható meg (PhpSpreadsheet stílustömb). A fejléc alatti cellákra vonatkozik, az oszloppal együtt mozog (átrendezés, öröklés), a többi formátum figyelmen kívül hagyja:
+
+```php
+$columns
+    ->add('price', 'Ár', numberFormat: '#,##0', style: ['font' => ['bold' => true, 'color' => ['rgb' => 'CC0000']]])
+    ->add('ean', 'EAN', width: 18, style: ['fill' => ['fillType' => Fill::FILL_SOLID, 'startColor' => ['rgb' => 'FFF2CC']]]);
+```
+
+Ami nem egy oszlopról szól (összevont cellák, összesítő sor), ahhoz a teljes munkalap:
 
 ```php
 class StyledExport extends ProductExport implements SpreadsheetExportInterface

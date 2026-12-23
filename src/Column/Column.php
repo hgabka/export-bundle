@@ -15,6 +15,7 @@ final readonly class Column
      * @param string                        $dateFormat   of a date in the text formats (a PHP date format)
      * @param ?string                       $align        spreadsheet only: left, center, right
      * @param ?string                       $tag          XML only: the element, the name when empty
+     * @param ?array<string, mixed>         $style        XLSX only: a PhpSpreadsheet style array for the cells under the header
      */
     public function __construct(
         public string $name,
@@ -30,6 +31,7 @@ final readonly class Column
         public bool $cdata = false,
         public bool $omitIfEmpty = false,
         public bool $trim = true,
+        public ?array $style = null,
     ) {
     }
 }

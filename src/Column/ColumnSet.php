@@ -17,6 +17,7 @@ final class ColumnSet
     /**
      * @param ?Closure(mixed, int): mixed   $value
      * @param ?Closure(mixed, mixed): mixed $formatter
+     * @param ?array<string, mixed>         $style
      */
     public function add(
         string $name,
@@ -32,8 +33,9 @@ final class ColumnSet
         bool $cdata = false,
         bool $omitIfEmpty = false,
         bool $trim = true,
+        ?array $style = null,
     ): self {
-        $this->columns[$name] = new Column($name, $label ?? $name, $value, $formatter, $path, $width, $numberFormat, $dateFormat, $align, $tag, $cdata, $omitIfEmpty, $trim);
+        $this->columns[$name] = new Column($name, $label ?? $name, $value, $formatter, $path, $width, $numberFormat, $dateFormat, $align, $tag, $cdata, $omitIfEmpty, $trim, $style);
 
         return $this;
     }

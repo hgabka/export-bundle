@@ -93,6 +93,30 @@ class ExporterTest extends TestCase
         self::assertSame(1, $sheet->getCell('F1')->getValue());
     }
 
+    public function testTheStyleOfAColumnFollowsIt(): void
+    {
+        $export = new class extends ProductExport {
+            public function columns(ColumnSet $columns, ExportContext $context): void
+            {
+                parent::columns($columns, $context);
+                $columns->add('price', 'Price', style: ['font' => ['bold' => true, 'color' => ['rgb' => 'CC0000']]])->reorder('price');
+            }
+        };
+        $path = $this->directory . '/a.xlsx';
+        TestExporter::create()->toFile($export, $path, Format::Xlsx);
+        $sheet = IOFactory::load($path)->getActiveSheet();
+
+        foreach (['A2', 'A3'] as $cell) {
+            self::assertTrue($sheet->getStyle($cell)->getFont()->getBold());
+            self::assertSame('CC0000', $sheet->getStyle($cell)->getFont()->getColor()->getRGB());
+        }
+        self::assertFalse($sheet->getStyle('B2')->getFont()->getBold());
+
+        // the other formats do not care
+        TestExporter::create()->toFile($export, $this->directory . '/a.csv', Format::Csv);
+        self::assertStringContainsString('1000;Árvíz', (string) file_get_contents($this->directory . '/a.csv'));
+    }
+
     public function testXml(): void
     {
         $export = new class extends AbstractExport implements XmlExportInterface {
