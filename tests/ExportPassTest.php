@@ -2,6 +2,11 @@
 
 namespace Hgabka\ExportBundle\Tests;
 
+use Hgabka\ExportBundle\Attribute\AsExport;
+use Hgabka\ExportBundle\Column\ColumnSet;
+use Hgabka\ExportBundle\Export\AbstractExport;
+use Hgabka\ExportBundle\Export\ExportContext;
+use Hgabka\ExportBundle\Export\Format;
 use Hgabka\ExportBundle\DependencyInjection\Compiler\ExportPass;
 use Hgabka\ExportBundle\ExportRegistry;
 use Hgabka\ExportBundle\Tests\Fixtures\DefaultXmlExport;
@@ -53,6 +58,40 @@ class ExportPassTest extends TestCase
         self::assertSame(['xml'], $definitions['default_xml']['formats']);
     }
 
+    public function testAFileNamedForAnotherFormatStopsTheBuild(): void
+    {
+        $export = new #[AsExport(code: 'wrong', label: 'Wrong', formats: [Format::Csv, Format::Xlsx], publish: 'list.XLSX')] class extends AbstractExport {
+            public function source(ExportContext $context): iterable
+            {
+                return [];
+            }
+
+            public function columns(ColumnSet $columns, ExportContext $context): void
+            {
+            }
+        };
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('its first format');
+        $this->process($export::class);
+    }
+
+    public function testAnExtensionOfNoFormatIsAccepted(): void
+    {
+        $export = new #[AsExport(code: 'text', label: 'Text', formats: [Format::Csv], publish: 'list.txt')] class extends AbstractExport {
+            public function source(ExportContext $context): iterable
+            {
+                return [];
+            }
+
+            public function columns(ColumnSet $columns, ExportContext $context): void
+            {
+            }
+        };
+
+        self::assertSame('list.txt', $this->process($export::class)['text']['publish']);
+    }
+
     public function testTheTranslationsHaveTheSameKeys(): void
     {
         $keys = static function (string $locale): array {
@@ -68,5 +107,19 @@ class ExportPassTest extends TestCase
         };
 
         self::assertSame($keys('hu'), $keys('en'));
+    }
+
+    /**
+     * @return array<string, array<string, mixed>> the definitions of the one export
+     */
+    private function process(string $class): array
+    {
+        $container = new ContainerBuilder();
+        $container->setParameter('hgabka_export.default_role', 'ROLE_X');
+        $registry = $container->register(ExportRegistry::class);
+        $container->register('one', $class)->addTag(ExportPass::TAG);
+        new ExportPass()->process($container);
+
+        return $registry->getArgument('$definitions');
     }
 }

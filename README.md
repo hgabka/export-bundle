@@ -177,6 +177,13 @@ $this->publisher->publish('pricelist');   // null: ki van kapcsolva
 $this->publisher->url('pricelist');       // /export/arlista.csv
 ```
 
+A publikált fájl a `formats` első eleme szerint készül, a neve a `publish`. Ha a név kiterjesztése egy másik ismert formátumé (`csv`, `xlsx`, `xls`, `json`, `xml`), az már a konténer fordításakor hiba; más kiterjesztés (pl. `arlista.txt`) használható.
+
+```php
+#[AsExport(code: 'arlista', label: 'Árlista', formats: [Format::Csv], publish: 'arlista.csv')]  // jó
+#[AsExport(code: 'arlista', label: 'Árlista', formats: [Format::Csv], publish: 'arlista.xlsx')] // hiba
+```
+
 ### Időzítés
 
 [hgabka/cron-bundle](https://github.com/hgabka/cron-bundle) mellett a `hgabka:export:publish` beállítás nélkül feladat: **naponta egyszer** minden publikált exportot frissít, és az adminban is megjelenik. A parancs az `#[AsCronJob]` attribútummal van megjelölve; cron-bundle nélkül ennek nincs hatása.

@@ -15,6 +15,8 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Reference;
 
+use const PATHINFO_EXTENSION;
+
 /**
  * Collects the marked exports: a wrong or a double mark stops the build, not the download.
  */
@@ -62,6 +64,11 @@ class ExportPass implements CompilerPassInterface
             if (null !== $attribute->publish) {
                 if (1 !== preg_match('/^[\p{L}\p{N}_\-][\p{L}\p{N}_.\-]*$/u', $attribute->publish)) {
                     throw new InvalidArgumentException(sprintf('The file "%s" of the export "%s" must be a plain file name.', $attribute->publish, $attribute->code));
+                }
+                // "arlista.xlsx" with CSV in it would not open; an extension of no format (.txt) is the author's choice
+                $named = Format::tryFrom(strtolower(pathinfo($attribute->publish, PATHINFO_EXTENSION)));
+                if (null !== $named && $named !== $formats[0]) {
+                    throw new InvalidArgumentException(sprintf('The export "%s" publishes "%s", but its first format, which is written, is %s.', $attribute->code, $attribute->publish, $formats[0]->value));
                 }
                 if (isset($files[$attribute->publish])) {
                     throw new InvalidArgumentException(sprintf('Two exports publish the file "%s".', $attribute->publish));
