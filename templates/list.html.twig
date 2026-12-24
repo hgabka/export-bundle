@@ -16,11 +16,76 @@
                 <td class="sonata-ba-list-field-actions">
                     <div class="btn-group">
                         {% for format in item.definition.formats %}
-                            <a class="btn btn-sm btn-default" href="{{ path('hgabka_export_download', {code: item.definition.code, format: format.value}) }}"><i class="fa fa-download" aria-hidden="true"></i> {{ format.value|upper }}</a>
+                            {% if item.definition.background %}
+                                {# without parameters the form below sends it, one with parameters shows them first #}
+                                <button type="submit" form="hg-export-queue" class="btn btn-sm btn-default" formaction="{{ path('hgabka_export_download', {code: item.definition.code, format: format.value}) }}" title="{{ 'hg_export.background_hint'|trans }}"><i class="fa fa-clock-o" aria-hidden="true"></i> {{ format.value|upper }}</button>
+                            {% else %}
+                                <a class="btn btn-sm btn-default" href="{{ path('hgabka_export_download', {code: item.definition.code, format: format.value}) }}"><i class="fa fa-download" aria-hidden="true"></i> {{ format.value|upper }}</a>
+                            {% endif %}
                         {% endfor %}
                     </div>
                 </td>
             </tr>
         {% endfor %}
     </tbody>
+{% endblock %}
+
+{% block below %}
+    <form id="hg-export-queue" method="post">
+        <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
+    </form>
+
+    {% if jobs %}
+        <div class="box box-default">
+            <div class="box-header with-border">
+                <h3 class="box-title">{{ 'hg_export.jobs.title'|trans }}</h3>
+            </div>
+            <div class="box-body table-responsive no-padding">
+                {% if stalled %}
+                    <div class="alert alert-warning" style="margin: 10px;">{{ 'hg_export.jobs.stalled'|trans }}</div>
+                {% endif %}
+                <table class="table table-bordered table-striped sonata-ba-list">
+                    <thead>
+                        <tr class="sonata-ba-list-field-header">
+                            <th>{{ 'hg_export.name'|trans }}</th>
+                            <th>{{ 'hg_export.jobs.asked_at'|trans }}</th>
+                            <th>{{ 'hg_export.status'|trans }}</th>
+                            <th>{{ 'hg_export.actions'|trans }}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in jobs %}
+                            {% set job = item.job %}
+                            <tr data-hg-job="{{ job.status }}">
+                                <td style="vertical-align: middle;">{{ item.label|trans }} ({{ job.format|upper }})</td>
+                                <td style="vertical-align: middle;">{{ item.at }}</td>
+                                <td style="vertical-align: middle;">
+                                    <span class="label label-{{ {queued: 'default', running: 'info', done: 'success', failed: 'danger'}[job.status] }}">{{ ('hg_export.jobs.' ~ job.status)|trans }}</span>
+                                    {% if job.rows is not null %}<small class="text-muted">{{ 'hg_export.jobs.rows'|trans({'%rows%': job.rows}) }}</small>{% endif %}
+                                </td>
+                                <td class="sonata-ba-list-field-actions">
+                                    {% if item.downloadable %}
+                                        <a class="btn btn-sm btn-primary" href="{{ path('hgabka_export_job_download', {id: job.id}) }}"><i class="fa fa-download" aria-hidden="true"></i> {{ 'hg_export.download'|trans }}</a>
+                                    {% endif %}
+                                    {% if job.status != 'running' %}
+                                        <form method="post" action="{{ path('hgabka_export_job_delete', {id: job.id}) }}" style="display: inline;">
+                                            <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
+                                            <button class="btn btn-sm btn-default" type="submit"><i class="fa fa-trash" aria-hidden="true"></i> {{ 'hg_export.jobs.delete'|trans }}</button>
+                                        </form>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    {% endif %}
+
+    {% if waiting %}
+        {# the state of the waiting ones changes without the page #}
+        <script>
+            setTimeout(function () { window.location.reload(); }, 15000);
+        </script>
+    {% endif %}
 {% endblock %}

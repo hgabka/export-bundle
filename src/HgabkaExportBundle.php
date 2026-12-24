@@ -12,6 +12,7 @@ use RuntimeException;
 use Sonata\AdminBundle\SonataAdminBundle;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ChildDefinition;
+use Symfony\Component\DependencyInjection\Compiler\PassConfig;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\ParameterNotFoundException;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
@@ -50,6 +51,14 @@ class HgabkaExportBundle extends AbstractBundle
                         ->scalarNode('state_file')->info('Which exports are switched off; it has to survive a deploy')->cannotBeEmpty()->defaultValue('%kernel.project_dir%/var/export/state.json')->end()
                     ->end()
                 ->end()
+                ->arrayNode('background')
+                    ->info('The exports with background: true')
+                    ->addDefaultsIfNotSet()
+                    ->children()
+                        ->scalarNode('directory')->info('Where the jobs and their files are; it has to survive a deploy')->cannotBeEmpty()->defaultValue('%kernel.project_dir%/var/export/jobs')->end()
+                        ->integerNode('keep_days')->info('A made file is deleted after this many days')->min(1)->defaultValue(7)->end()
+                    ->end()
+                ->end()
                 ->arrayNode('csv')
                     ->info('The CSV files of the exports without their own csvOptions()')
                     ->addDefaultsIfNotSet()
@@ -79,6 +88,8 @@ class HgabkaExportBundle extends AbstractBundle
             ->set('hgabka_export.publish.web_path', rtrim((string) $config['publish']['web_path'], '/'))
             ->set('hgabka_export.publish.private_directory', rtrim($config['publish']['private_directory'], '/'))
             ->set('hgabka_export.publish.state_file', $config['publish']['state_file'])
+            ->set('hgabka_export.background.directory', rtrim($config['background']['directory'], '/'))
+            ->set('hgabka_export.background.keep_days', $config['background']['keep_days'])
             ->set('hgabka_export.csv.delimiter', $config['csv']['delimiter'])
             ->set('hgabka_export.csv.bom', $config['csv']['bom'])
             ->set('hgabka_export.csv.encoding', $config['csv']['encoding'])
@@ -110,6 +121,7 @@ class HgabkaExportBundle extends AbstractBundle
     {
         parent::build($container);
 
-        $container->addCompilerPass(new ExportPass());
+        // after the tags of the attributes are there, before the cron jobs (cron-bundle) are collected
+        $container->addCompilerPass(new ExportPass(), PassConfig::TYPE_BEFORE_OPTIMIZATION, 10);
     }
 }

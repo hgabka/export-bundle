@@ -23,6 +23,7 @@ final readonly class ExportDefinition
         public ?int $maxDrop = null,
         public ?string $admin = null,
         public bool $protected = false,
+        public bool $background = false,
     ) {
     }
 

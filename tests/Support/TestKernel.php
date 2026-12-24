@@ -3,6 +3,8 @@
 namespace Hgabka\ExportBundle\Tests\Support;
 
 use Hgabka\ExportBundle\HgabkaExportBundle;
+use Hgabka\ExportBundle\Tests\Fixtures\BigExport;
+use Hgabka\ExportBundle\Tests\Fixtures\BigLimitedExport;
 use Sonata\DoctrineORMAdminBundle\SonataDoctrineORMAdminBundle;
 use Hgabka\ExportBundle\Tests\Fixtures\ItemListExport;
 use Hgabka\ExportBundle\Tests\Fixtures\ItemAdmin;
@@ -100,6 +102,8 @@ final class TestKernel extends Kernel
         $services->set(FeedExport::class);
         $services->set(PartnerExport::class);
         $services->set(LimitedExport::class);
+        $services->set(BigExport::class);
+        $services->set(BigLimitedExport::class);
     }
 
     protected function configureRoutes(RoutingConfigurator $routes): void

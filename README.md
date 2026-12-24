@@ -124,6 +124,7 @@ $columns
 | `protected` | a publikált fájl csak titkos tokenes linken érhető el (lásd „Védett feed”) |
 | `publish` | fájlnév: ettől lesz publikált export (lásd lent) |
 | `minRows`, `maxDrop` | a publikált fájl védelme a gyanúsan kevés sortól (lásd „Feed-védelem”) |
+| `background` | a letöltés a háttérben készül (lásd „Nagy export a háttérben”) |
 
 ### Használat kódból
 
@@ -232,6 +233,47 @@ public function getExportFormats(): array
 ```
 
 Korlátok: gyerek admin listája nem exportálható; több elemű (to-many) kapcsolat szerinti rendezést az export figyelmen kívül hagy, ahogy a Sonata sajátja is. A sorokat a `rows()` metódus adja, felülírható.
+
+## Nagy export a háttérben
+
+Ha egy letöltés olyan sokáig tart, hogy a webszerver időkorlátja elvágná, kérd háttérben:
+
+```php
+#[AsExport(code: 'orders', label: 'Megrendelések', background: true)]
+class OrderExport extends AbstractExport
+```
+
+A „Letöltések” oldalon a formátum gombja (paraméteres exportnál az űrlap elküldése után) a kérést sorba teszi. A fájlt a `hgabka:export:run-queued` parancs készíti el, az oldal „Saját exportjaim” táblája mutatja az állapotát (várakozik, készül, kész, hibás), onnan tölthető le és törölhető. Az oldal addig 15 másodpercenként frissül.
+
+### A parancs futtatása
+
+**[hgabka/cron-bundle](https://github.com/hgabka/cron-bundle) mellett** nincs teendő: a parancs percenként fut, az admin futási listájában is látszik. Amíg egy export készül, a következő perc nem indít másodikat. Az időkorlát egy óra, YAML-ból átírható vagy a feladat kikapcsolható:
+
+```yaml
+hgabka_cron:
+    jobs:
+        hgabka:export:run-queued:
+            timeout: 7200
+```
+
+**cron-bundle nélkül** vedd fel a szerver crontabjába, annak a felhasználónak a nevében, aki a webet is futtatja:
+
+```
+* * * * * cd /var/www/projekt && php bin/console hgabka:export:run-queued --env=prod --no-debug >> /dev/null 2>&1
+```
+
+Két példány itt sem fut egyszerre: a parancs zárolja a sort, a második azonnal kilép. A cron-bundle időkorlátja, hibaértesítése és futási listája ilyenkor nincs meg.
+
+A parancs csak olyan projektben van, amelyikben van `background: true` export. Ha egy kérés 5 percnél régebben várakozik, és semmi sem készül, az oldal figyelmeztet, hogy a parancs nem fut.
+
+### Jó tudni
+
+- **Ki kapja meg:** a fájlt csak az tölti le, aki kérte, és amíg az export jogosultsága megvan. Ha a [hgabka/notification-bundle](https://github.com/hgabka/notification-bundle) fent van, neki szól, hogy elkészült vagy nem sikerült.
+- **Kinek a nevében fut:** a kérő van „belépve”, az ő nyelvén és a kérés domainjével, így a jogosultságtól függő lekérdezés, a fordítás és a linkek ugyanazt adják. A Doctrine-ban tárolt felhasználó futáskor újra betöltődik (csak az azonosítója van a lemezen).
+- **Paraméterek:** a beküldött űrlapadat tárolódik, és futáskor az űrlap dolgozza fel újra, ezért az entitás- és dátummezők ugyanúgy érkeznek. Az űrlap és az export ne támaszkodjon a munkamenetre (session): a parancsban nincs.
+- **Takarítás:** a kész fájlok `keep_days` (alapból 7) nap után törlődnek. Egy megszakadt futás kérése a következő futáskor „hibás” lesz.
+- **Deploy:** a `var/export` legyen megosztott könyvtár (Deployer: `shared_dirs`), különben a kérések és a fájlok elvesznek.
+- Publikált fájl és admin lista exportja egyelőre nem kérhető háttérben.
 
 ## Publikált exportok (árlisták, feedek)
 
@@ -698,6 +740,9 @@ hgabka_export:
         web_path: /export
         private_directory: '%kernel.project_dir%/var/export/files'
         state_file: '%kernel.project_dir%/var/export/state.json'
+    background:
+        directory: '%kernel.project_dir%/var/export/jobs'
+        keep_days: 7
     csv:
         delimiter: ';'
         bom: true

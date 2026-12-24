@@ -4,6 +4,8 @@ namespace Hgabka\ExportBundle\Tests;
 
 use Hgabka\ExportBundle\Attribute\AsExport;
 use Hgabka\ExportBundle\Column\ColumnSet;
+use Hgabka\ExportBundle\Command\RunQueuedCommand;
+use Hgabka\ExportBundle\Tests\Fixtures\BigExport;
 use Hgabka\ExportBundle\Export\AbstractExport;
 use Hgabka\ExportBundle\Export\ExportContext;
 use Hgabka\ExportBundle\Export\Format;
@@ -90,6 +92,38 @@ class ExportPassTest extends TestCase
         };
 
         self::assertSame('list.txt', $this->process($export::class)['text']['publish']);
+    }
+
+    public function testAPublishedFileIsNotMadeInTheBackground(): void
+    {
+        $export = new #[AsExport(code: 'both', label: 'Both', formats: [Format::Csv], publish: 'both.csv', background: true)] class extends AbstractExport {
+            public function source(ExportContext $context): iterable
+            {
+                return [];
+            }
+
+            public function columns(ColumnSet $columns, ExportContext $context): void
+            {
+            }
+        };
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('only a download');
+        $this->process($export::class);
+    }
+
+    public function testTheQueueCommandIsThereOnlyWithABackgroundExport(): void
+    {
+        foreach ([ProductExport::class => false, BigExport::class => true] as $class => $expected) {
+            $container = new ContainerBuilder();
+            $container->setParameter('hgabka_export.default_role', 'ROLE_X');
+            $container->register(ExportRegistry::class);
+            $container->register('one', $class)->addTag(ExportPass::TAG);
+            $container->register(RunQueuedCommand::class);
+            new ExportPass()->process($container);
+
+            self::assertSame($expected, $container->hasDefinition(RunQueuedCommand::class), $class);
+        }
     }
 
     public function testTheTranslationsHaveTheSameKeys(): void

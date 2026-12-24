@@ -2,7 +2,11 @@
 
 namespace Hgabka\ExportBundle\Controller;
 
+use DateTimeImmutable;
 use DateTimeInterface;
+use Hgabka\ExportBundle\Background\BackgroundQueue;
+use Hgabka\ExportBundle\Background\Job;
+use Hgabka\ExportBundle\Background\JobNotifier;
 use Hgabka\ExportBundle\Exception\PublishRejectedException;
 use Hgabka\ExportBundle\Export\AbstractAdminExport;
 use Hgabka\ExportBundle\Export\Format;
@@ -20,11 +24,14 @@ use Sonata\AdminBundle\Admin\Pool;
 use Sonata\AdminBundle\Templating\TemplateRegistryInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Form\FormFactoryInterface;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Exception\BadRequestException;
 use Symfony\Component\HttpFoundation\Exception\SessionNotFoundException;
+use Symfony\Component\HttpFoundation\File\Exception\FileException;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -32,8 +39,10 @@ use Symfony\Component\Routing\Exception\InvalidParameterException;
 use Symfony\Component\Routing\Exception\MissingMandatoryParametersException;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
+use Symfony\Component\Security\Core\User\UserInterface;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
@@ -67,6 +76,10 @@ final readonly class ExportController
         private TemplateRegistryInterface $templates,
         #[Autowire(service: 'sonata.admin.pool')]
         private Pool $admins,
+        private BackgroundQueue $queue,
+        #[Autowire(service: 'security.token_storage')]
+        private TokenStorageInterface $tokens,
+        private ?JobNotifier $notifier = null,
         #[Autowire(service: 'form.factory')]
         private ?FormFactoryInterface $forms = null,
         private ?LoggerInterface $logger = null,
@@ -88,7 +101,7 @@ final readonly class ExportController
             return $this->back($request);
         }
 
-        return $this->page('@HgabkaExport/list.html.twig', 'hg_export.title', 'hgabka_export_list', $downloads, $request);
+        return $this->page('@HgabkaExport/list.html.twig', 'hg_export.title', 'hgabka_export_list', $downloads, $request, $this->jobs($request));
     }
 
     /**
@@ -107,7 +120,7 @@ final readonly class ExportController
     }
 
     /**
-     * An export with parameters shows its form first.
+     * An export with parameters shows its form first. A background one is put in the queue instead of being made.
      *
      * @throws AccessDeniedException
      * @throws BadRequestException
@@ -125,7 +138,7 @@ final readonly class ExportController
 
         $export = $this->registry->get($code);
         $admin = null === $definition->admin ? null : $this->admin($definition->admin, $request);
-        $parameters = [];
+        $parameters = $input = [];
         if ($export instanceof ParameterizedExportInterface) {
             $forms = $this->forms ?? throw new LogicException('The parameters of an export need symfony/form.');
             $form = $forms->create($export->formType(), null, $export->formOptions());
@@ -141,8 +154,25 @@ final readonly class ExportController
                     'form' => $form->createView(),
                 ]), $form->isSubmitted() ? Response::HTTP_UNPROCESSABLE_ENTITY : Response::HTTP_OK);
             }
+            if ($definition->background) {
+                $input = 'GET' === $form->getConfig()->getMethod() ? $request->query->all($form->getName()) : $request->request->all($form->getName());
+            }
             $data = $form->getData();
             $parameters = is_array($data) ? $data : ['data' => $data];
+        }
+
+        if ($definition->background) {
+            // asking for it changes something: a link is not enough where there is no form to send
+            if (!$export instanceof ParameterizedExportInterface) {
+                if (!$request->isMethod('POST')) {
+                    return new RedirectResponse($this->urls->generate('hgabka_export_list'));
+                }
+                $this->checkToken($request);
+            }
+            $added = $this->queue->add($definition, $format, $input, $this->user(), $request);
+            $this->flash($request, $added ? 'success' : 'info', $added ? 'hg_export.flash.queued' : 'hg_export.flash.already_queued', ['%export%' => $this->label($code)]);
+
+            return new RedirectResponse($this->urls->generate('hgabka_export_list'));
         }
 
         if (null !== $admin) {
@@ -150,6 +180,48 @@ final readonly class ExportController
         }
 
         return $this->exporter->toResponse($export, $format, $parameters);
+    }
+
+    /**
+     * The file of an own background export, while its export is still granted.
+     *
+     * @throws AccessDeniedException
+     * @throws NotFoundHttpException
+     * @throws FileException
+     * @throws InvalidArgumentException
+     */
+    public function jobDownload(string $id): BinaryFileResponse
+    {
+        $job = $this->queue->find($id, $this->user()->getUserIdentifier()) ?? throw new NotFoundHttpException();
+        $this->definition($job->code);
+        $path = $this->queue->file($job) ?? throw new NotFoundHttpException();
+        $format = Format::tryFrom($job->format) ?? throw new NotFoundHttpException();
+
+        $response = new BinaryFileResponse($path, Response::HTTP_OK, ['Content-Type' => $format->mimeType()], false);
+        $filename = $job->filename ?? $job->code . '.' . $format->value;
+        $response->setContentDisposition(ResponseHeaderBag::DISPOSITION_ATTACHMENT, $filename, (string) preg_replace('/[^\x20-\x7e]/', '_', $filename));
+        $this->notifier?->seen($job);
+
+        return $response;
+    }
+
+    /**
+     * @throws AccessDeniedException
+     * @throws BadRequestException
+     * @throws NotFoundHttpException
+     * @throws InvalidArgumentException
+     * @throws InvalidParameterException
+     * @throws MissingMandatoryParametersException
+     * @throws RouteNotFoundException
+     */
+    public function jobDelete(Request $request, string $id): RedirectResponse
+    {
+        $this->checkToken($request);
+        $job = $this->queue->find($id, $this->user()->getUserIdentifier()) ?? throw new NotFoundHttpException();
+        $this->queue->delete($job);
+        $this->notifier?->seen($job);
+
+        return new RedirectResponse($this->urls->generate('hgabka_export_list'));
     }
 
     /**
@@ -276,13 +348,14 @@ final readonly class ExportController
      * A filtered list, the way the lists of the admin are.
      *
      * @param array<string, ExportDefinition> $definitions
+     * @param array<string, mixed>            $extra       of the template
      *
      * @throws AccessDeniedException
      * @throws BadRequestException
      * @throws InvalidArgumentException
      * @throws Throwable
      */
-    private function page(string $template, string $title, string $route, array $definitions, Request $request): Response
+    private function page(string $template, string $title, string $route, array $definitions, Request $request, array $extra = []): Response
     {
         if ([] === $definitions) {
             throw new AccessDeniedException();
@@ -314,7 +387,45 @@ final readonly class ExportController
             'items' => $items,
             'groups' => $groups,
             'filter' => $filter,
+            ...$extra,
         ]));
+    }
+
+    /**
+     * The background exports of the user.
+     *
+     * @throws AccessDeniedException
+     * @throws InvalidArgumentException
+     * @throws Throwable
+     *
+     * @return array{jobs: list<array{job: Job, label: string, at: string, downloadable: bool}>, waiting: bool, stalled: bool}
+     */
+    private function jobs(Request $request): array
+    {
+        $jobs = $this->queue->of($this->user()->getUserIdentifier());
+        $items = [];
+        foreach ($jobs as $job) {
+            $items[] = [
+                'job' => $job,
+                'label' => $this->registry->all()[$job->code]->label ?? $job->code,
+                'at' => $this->date(new DateTimeImmutable()->setTimestamp($job->createdAt), $request->getLocale()),
+                'downloadable' => null !== $this->queue->file($job) && isset($this->granted()[$job->code]),
+            ];
+        }
+
+        return [
+            'jobs' => $items,
+            'waiting' => [] !== array_filter($jobs, static fn (Job $job): bool => !$job->isFinished()),
+            'stalled' => $this->queue->stalled($jobs),
+        ];
+    }
+
+    /**
+     * @throws AccessDeniedException
+     */
+    private function user(): UserInterface
+    {
+        return $this->tokens->getToken()?->getUser() ?? throw new AccessDeniedException();
     }
 
     /**

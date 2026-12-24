@@ -3,6 +3,7 @@
 namespace Hgabka\ExportBundle\DependencyInjection\Compiler;
 
 use Hgabka\ExportBundle\Attribute\AsExport;
+use Hgabka\ExportBundle\Command\RunQueuedCommand;
 use Hgabka\ExportBundle\Export\ExportInterface;
 use Hgabka\ExportBundle\Export\Format;
 use Hgabka\ExportBundle\Export\XmlExportInterface;
@@ -70,6 +71,9 @@ class ExportPass implements CompilerPassInterface
             if ($attribute->protected && null === $attribute->publish) {
                 throw new InvalidArgumentException(sprintf('The export "%s" is protected but publishes no file.', $attribute->code));
             }
+            if ($attribute->background && (null !== $attribute->publish || null !== $attribute->admin)) {
+                throw new InvalidArgumentException(sprintf('The export "%s": only a download can be made in the background, not a published file or the list of an admin.', $attribute->code));
+            }
             $admin = null;
             if (null !== $attribute->admin) {
                 if (null !== $attribute->publish) {
@@ -103,7 +107,13 @@ class ExportPass implements CompilerPassInterface
                 'maxDrop' => $attribute->maxDrop,
                 'admin' => $admin,
                 'protected' => $attribute->protected,
+                'background' => $attribute->background,
             ];
+        }
+
+        // no cron job every minute where nothing is made in the background
+        if (!in_array(true, array_column($definitions, 'background'), true)) {
+            $container->removeDefinition(RunQueuedCommand::class);
         }
 
         uasort($definitions, static fn (array $a, array $b): int => [$a['group'], $a['label']] <=> [$b['group'], $b['label']]);

@@ -86,8 +86,7 @@ final readonly class Exporter
     public function toResponse(ExportInterface $export, Format $format, array $parameters = [], ?string $filename = null): BinaryFileResponse
     {
         $context = new ExportContext($format, $parameters);
-        $filename ??= $export->filename($context);
-        $filename = str_replace(['/', '\\', '%'], '_', $filename) . '.' . $format->value;
+        $filename = $this->filename($export, $context, $filename);
 
         $temporary = tempnam(sys_get_temp_dir(), 'hg_export_');
         if (false === $temporary) {
@@ -115,6 +114,14 @@ final readonly class Exporter
         $response->deleteFileAfterSend();
 
         return $response;
+    }
+
+    /**
+     * The name a download is saved as: that of the export (or the given one) with the extension of the format.
+     */
+    public function filename(ExportInterface $export, ExportContext $context, ?string $name = null): string
+    {
+        return str_replace(['/', '\\', '%'], '_', $name ?? $export->filename($context)) . '.' . $context->format->value;
     }
 
     /**

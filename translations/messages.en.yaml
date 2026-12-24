@@ -29,7 +29,21 @@ hg_export:
     rejected: 'held back: %rows% rows'
     force: Replace anyway
     force_confirm: 'The current file will be replaced by one of %rows% rows. Are you sure?'
+    background_hint: 'Made in the background, you are told when it is ready'
+    background_start: 'Start in the background'
+    jobs:
+        title: 'My exports'
+        asked_at: 'Asked for'
+        stalled: 'A request has been waiting for long: check that hgabka:export:run-queued runs every minute.'
+        queued: 'waiting'
+        running: 'being made'
+        done: 'ready'
+        failed: 'failed'
+        rows: '%rows% rows'
+        delete: 'Delete'
     notification:
+        ready: 'Ready: %export%'
+        job_failed: 'The export failed: %export%'
         rejected: '%export%: only %rows% rows, the old file stays'
         failed: '%export%: the file could not be updated'
     date_pattern: 'd MMMM y, H:mm'
@@ -38,8 +52,11 @@ hg_export:
     renew: New link
     renew_confirm: 'A new link is made, the current one stops working at once. Are you sure?'
     cron:
+        queued: 'Making the exports asked for in the background'
         publish: Makes the price lists and other published export files again
     flash:
+        queued: '%export%: it is made in the background, you find it under "My exports".'
+        already_queued: '%export%: this one is already waiting.'
         renewed: '%export%: there is a new link, the old one does not work any more.'
         rejected: '%export%: only %rows% rows, so the old file stays.'
         nothing_selected: Nothing is selected.

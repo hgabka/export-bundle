@@ -17,15 +17,15 @@ final readonly class ExportRegistry
     private array $definitions;
 
     /**
-     * @param ContainerInterface                                                                                                                                                          $exports     the services by code
-     * @param array<string, array{label: string, group: string, formats: list<string>, role: string, publish: ?string, minRows?: int, maxDrop?: ?int, admin?: ?string, protected?: bool}> $definitions by code
+     * @param ContainerInterface                                                                                                                                                                             $exports     the services by code
+     * @param array<string, array{label: string, group: string, formats: list<string>, role: string, publish: ?string, minRows?: int, maxDrop?: ?int, admin?: ?string, protected?: bool, background?: bool}> $definitions by code
      */
     public function __construct(private ContainerInterface $exports, array $definitions = [])
     {
         $list = [];
         foreach ($definitions as $code => $d) {
             $code = (string) $code;
-            $list[$code] = new ExportDefinition($code, $d['label'], $d['group'], array_map(Format::from(...), $d['formats']), $d['role'], $d['publish'], $d['minRows'] ?? 1, $d['maxDrop'] ?? null, $d['admin'] ?? null, $d['protected'] ?? false);
+            $list[$code] = new ExportDefinition($code, $d['label'], $d['group'], array_map(Format::from(...), $d['formats']), $d['role'], $d['publish'], $d['minRows'] ?? 1, $d['maxDrop'] ?? null, $d['admin'] ?? null, $d['protected'] ?? false, $d['background'] ?? false);
         }
         $this->definitions = $list;
     }

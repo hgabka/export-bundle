@@ -29,7 +29,21 @@ hg_export:
     rejected: 'visszatartva: %rows% sor'
     force: Mégis frissítem
     force_confirm: 'A fájl %rows% sorral felülírja a mostanit. Biztosan?'
+    background_hint: 'Háttérben készül, az elkészültéről értesítést kapsz'
+    background_start: 'Indítás a háttérben'
+    jobs:
+        title: 'Saját exportjaim'
+        asked_at: 'Kérve'
+        stalled: 'Egy kérés régóta várakozik: ellenőrizd, hogy a hgabka:export:run-queued parancs percenként fut-e.'
+        queued: 'várakozik'
+        running: 'készül'
+        done: 'kész'
+        failed: 'hibás'
+        rows: '%rows% sor'
+        delete: 'Törlés'
     notification:
+        ready: 'Elkészült: %export%'
+        job_failed: 'Nem sikerült az export: %export%'
         rejected: '%export%: csak %rows% sor készült, a régi fájl maradt'
         failed: '%export%: a fájl frissítése nem sikerült'
     date_pattern: 'y. MMMM d. H:mm'
@@ -38,8 +52,11 @@ hg_export:
     renew: Új link
     renew_confirm: 'Új link készül, a mostani azonnal megszűnik. Biztosan?'
     cron:
+        queued: 'A háttérben kért exportok elkészítése'
         publish: Az árlisták és más publikált export fájlok frissítése
     flash:
+        queued: '%export%: a háttérben készül, a „Saját exportjaim” alatt találod.'
+        already_queued: '%export%: ez a kérés már várakozik.'
         renewed: '%export%: új link készült, a régit már nem lehet használni.'
         rejected: '%export%: csak %rows% sor készült, ezért a régi fájl maradt.'
         nothing_selected: Nincs kijelölve egy árlista sem.

@@ -1,6 +1,12 @@
 <?php
 
+use Hgabka\ExportBundle\Background\BackgroundQueue;
+use Hgabka\ExportBundle\Background\BackgroundRunner;
+use Hgabka\ExportBundle\Background\JobNotifier;
+use Hgabka\ExportBundle\Background\JobStore;
+use Hgabka\ExportBundle\Background\JobUser;
 use Hgabka\ExportBundle\Column\ValueReader;
+use Hgabka\ExportBundle\Command\RunQueuedCommand;
 use Doctrine\ORM\EntityManagerInterface;
 use Hgabka\ExportBundle\Command\PublishCommand;
 use Hgabka\ExportBundle\Controller\FeedController;
@@ -79,5 +85,24 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
         ->public()
     ;
     $services->set(PublishCommand::class);
+
+    $services->set(JobStore::class)->args([param('hgabka_export.background.directory')]);
+    $services->set(JobUser::class)->arg('$registry', service('doctrine')->nullOnInvalid());
+    $services->set(BackgroundQueue::class);
+    if (array_key_exists('HgabkaNotificationBundle', $bundles)) {
+        $services->set(JobNotifier::class);
+    }
+    $services->set(BackgroundRunner::class)
+        ->arg('$requests', service('request_stack'))
+        ->arg('$keepDays', param('hgabka_export.background.keep_days'))
+        ->arg('$tokens', service('security.token_storage')->nullOnInvalid())
+        ->arg('$authorization', service('security.authorization_checker')->nullOnInvalid())
+        ->arg('$forms', service('form.factory')->nullOnInvalid())
+        ->arg('$locales', service('translation.locale_switcher')->nullOnInvalid())
+        ->arg('$context', service('router.request_context')->nullOnInvalid())
+        ->arg('$doctrine', service('doctrine')->nullOnInvalid())
+    ;
+    // the ExportPass takes it away where no export is made in the background
+    $services->set(RunQueuedCommand::class);
     $services->set(FeedController::class);
 };

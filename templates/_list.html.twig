@@ -70,6 +70,7 @@
                     <span class="pull-right">{{ 'hg_export.results'|trans({'%count%': items|length}) }}</span>
                 </div>
             </div>
+            {% block below %}{% endblock %}
         </div>
     </div>
 {% endblock %}
