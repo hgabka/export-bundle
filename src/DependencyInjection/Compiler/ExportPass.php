@@ -71,8 +71,8 @@ class ExportPass implements CompilerPassInterface
             if ($attribute->protected && null === $attribute->publish) {
                 throw new InvalidArgumentException(sprintf('The export "%s" is protected but publishes no file.', $attribute->code));
             }
-            if ($attribute->background && (null !== $attribute->publish || null !== $attribute->admin)) {
-                throw new InvalidArgumentException(sprintf('The export "%s": only a download can be made in the background, not a published file or the list of an admin.', $attribute->code));
+            if ($attribute->background && null !== $attribute->publish) {
+                throw new InvalidArgumentException(sprintf('The export "%s": only a download can be made in the background, a published file is made by the publish command anyway.', $attribute->code));
             }
             $admin = null;
             if (null !== $attribute->admin) {

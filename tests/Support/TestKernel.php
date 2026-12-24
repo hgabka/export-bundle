@@ -4,6 +4,7 @@ namespace Hgabka\ExportBundle\Tests\Support;
 
 use Hgabka\ExportBundle\HgabkaExportBundle;
 use Hgabka\ExportBundle\Tests\Fixtures\BigExport;
+use Hgabka\ExportBundle\Tests\Fixtures\BigItemExport;
 use Hgabka\ExportBundle\Tests\Fixtures\BigLimitedExport;
 use Sonata\DoctrineORMAdminBundle\SonataDoctrineORMAdminBundle;
 use Hgabka\ExportBundle\Tests\Fixtures\ItemListExport;
@@ -97,6 +98,7 @@ final class TestKernel extends Kernel
         $services = $container->services()->defaults()->autowire()->autoconfigure();
         $services->set(ItemAdmin::class)->tag('sonata.admin', ['manager_type' => 'orm', 'model_class' => Item::class, 'label' => 'Items']);
         $services->set(ItemListExport::class);
+        $services->set(BigItemExport::class);
         $services->set('logger', NullLogger::class);
         $services->set(ProductExport::class);
         $services->set(FeedExport::class);

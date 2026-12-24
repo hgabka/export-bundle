@@ -29,7 +29,7 @@ final readonly class AdminMenuListener
     {
         $granted = array_filter($this->registry->all(), fn (ExportDefinition $d): bool => $this->authorization->isGranted($d->role));
         $items = [];
-        if (array_any($granted, static fn (ExportDefinition $d): bool => $d->isDownload())) {
+        if (array_any($granted, static fn (ExportDefinition $d): bool => $d->usesDownloadPage())) {
             $items['hg_export.list'] = ['hgabka_export_list', 'fa-download'];
         }
         if (array_any($granted, static fn (ExportDefinition $d): bool => null !== $d->publish)) {

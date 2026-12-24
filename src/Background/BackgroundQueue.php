@@ -25,16 +25,17 @@ final readonly class BackgroundQueue
 
     /**
      * @param array<array-key, mixed> $input
+     * @param array<array-key, mixed> $query of the list of an admin
      *
      * @throws ExportException
      * @throws RandomException
      *
      * @return bool false: the very same one is already waiting
      */
-    public function add(ExportDefinition $definition, Format $format, array $input, UserInterface $user, Request $request): bool
+    public function add(ExportDefinition $definition, Format $format, array $input, UserInterface $user, Request $request, array $query = []): bool
     {
         foreach ($this->of($user->getUserIdentifier()) as $job) {
-            if (Job::QUEUED === $job->status && $job->code === $definition->code && $job->format === $format->value && $job->input === $input) {
+            if (Job::QUEUED === $job->status && $job->code === $definition->code && $job->format === $format->value && $job->input === $input && $job->query === $query) {
                 return false;
             }
         }
@@ -50,6 +51,7 @@ final readonly class BackgroundQueue
             $request->getSchemeAndHttpHost(),
             $request->getBaseUrl(),
             time(),
+            query: $query,
         ));
 
         return true;

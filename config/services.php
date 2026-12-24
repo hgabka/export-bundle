@@ -101,6 +101,7 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
         ->arg('$locales', service('translation.locale_switcher')->nullOnInvalid())
         ->arg('$context', service('router.request_context')->nullOnInvalid())
         ->arg('$doctrine', service('doctrine')->nullOnInvalid())
+        ->arg('$admins', service('sonata.admin.pool')->nullOnInvalid())
     ;
     // the ExportPass takes it away where no export is made in the background
     $services->set(RunQueuedCommand::class);

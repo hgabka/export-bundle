@@ -97,11 +97,15 @@ final readonly class ExportController
     public function list(Request $request): Response
     {
         $downloads = array_filter($this->granted(), static fn (ExportDefinition $d): bool => $d->isDownload());
-        if ([] === $downloads && [] !== array_intersect_key($this->granted(), $this->registry->published())) {
-            return $this->back($request);
+        $jobs = $this->jobs($request);
+        // the made files of the lists of the admin are here even where nothing else is
+        if (!array_any($this->granted(), static fn (ExportDefinition $d): bool => $d->usesDownloadPage()) && [] === $jobs['jobs']) {
+            return [] !== array_intersect_key($this->granted(), $this->registry->published())
+                ? $this->back($request)
+                : throw new AccessDeniedException();
         }
 
-        return $this->page('@HgabkaExport/list.html.twig', 'hg_export.title', 'hgabka_export_list', $downloads, $request, $this->jobs($request));
+        return $this->page('@HgabkaExport/list.html.twig', 'hg_export.title', 'hgabka_export_list', $downloads, $request, [...$jobs, 'has_downloads' => [] !== $downloads]);
     }
 
     /**
@@ -115,6 +119,9 @@ final readonly class ExportController
     public function pricelists(Request $request): Response
     {
         $published = array_intersect_key($this->granted(), $this->registry->published());
+        if ([] === $published) {
+            throw new AccessDeniedException();
+        }
 
         return $this->page('@HgabkaExport/pricelists.html.twig', 'hg_export.pricelists', 'hgabka_export_pricelists', $published, $request);
     }
@@ -169,7 +176,9 @@ final readonly class ExportController
                 }
                 $this->checkToken($request);
             }
-            $added = $this->queue->add($definition, $format, $input, $this->user(), $request);
+            // the list as it is shown now: the filters may come from the session or the defaults of the admin
+            $query = null === $admin ? [] : [...$request->query->all(), 'filter' => $admin->getFilterParameters()];
+            $added = $this->queue->add($definition, $format, $input, $this->user(), $request, $query);
             $this->flash($request, $added ? 'success' : 'info', $added ? 'hg_export.flash.queued' : 'hg_export.flash.already_queued', ['%export%' => $this->label($code)]);
 
             return new RedirectResponse($this->urls->generate('hgabka_export_list'));
@@ -189,11 +198,16 @@ final readonly class ExportController
      * @throws NotFoundHttpException
      * @throws FileException
      * @throws InvalidArgumentException
+     * @throws Throwable
      */
-    public function jobDownload(string $id): BinaryFileResponse
+    public function jobDownload(Request $request, string $id): BinaryFileResponse
     {
         $job = $this->queue->find($id, $this->user()->getUserIdentifier()) ?? throw new NotFoundHttpException();
-        $this->definition($job->code);
+        $definition = $this->definition($job->code);
+        if (null !== $definition->admin) {
+            // the right to export the list may have been taken away since
+            $this->admin($definition->admin, $request);
+        }
         $path = $this->queue->file($job) ?? throw new NotFoundHttpException();
         $format = Format::tryFrom($job->format) ?? throw new NotFoundHttpException();
 
@@ -357,10 +371,6 @@ final readonly class ExportController
      */
     private function page(string $template, string $title, string $route, array $definitions, Request $request, array $extra = []): Response
     {
-        if ([] === $definitions) {
-            throw new AccessDeniedException();
-        }
-
         $filter = $this->filter($request);
         $items = $groups = [];
         foreach ($definitions as $code => $definition) {

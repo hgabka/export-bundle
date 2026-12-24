@@ -28,6 +28,14 @@ final readonly class ExportDefinition
     }
 
     /**
+     * The page of the downloads is needed for it: to start it, or to find what was made in the background.
+     */
+    public function usesDownloadPage(): bool
+    {
+        return $this->isDownload() || $this->background;
+    }
+
+    /**
      * On the page of the downloads: neither a file nor the export of a list.
      */
     public function isDownload(): bool

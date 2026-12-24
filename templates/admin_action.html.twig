@@ -1,5 +1,15 @@
 <li>
-    <a class="sonata-action-element" href="{{ item.url }}">
-        <i class="fa fa-download" aria-hidden="true"></i> {{ item.label|trans }} ({{ item.format|upper }})
-    </a>
+    {% if item.background %}
+        {# asking for it changes something, so it is sent as a form; the link keeps the look of the others #}
+        <a class="sonata-action-element" href="#" onclick="this.parentNode.querySelector('form').submit(); return false;" title="{{ 'hg_export.background_hint'|trans }}">
+            <i class="fa fa-clock-o" aria-hidden="true"></i> {{ item.label|trans }} ({{ item.format|upper }})
+        </a>
+        <form method="post" action="{{ item.url }}" style="display: none;">
+            <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
+        </form>
+    {% else %}
+        <a class="sonata-action-element" href="{{ item.url }}">
+            <i class="fa fa-download" aria-hidden="true"></i> {{ item.label|trans }} ({{ item.format|upper }})
+        </a>
+    {% endif %}
 </li>

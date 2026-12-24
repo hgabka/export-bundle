@@ -273,7 +273,18 @@ A parancs csak olyan projektben van, amelyikben van `background: true` export. H
 - **Paraméterek:** a beküldött űrlapadat tárolódik, és futáskor az űrlap dolgozza fel újra, ezért az entitás- és dátummezők ugyanúgy érkeznek. Az űrlap és az export ne támaszkodjon a munkamenetre (session): a parancsban nincs.
 - **Takarítás:** a kész fájlok `keep_days` (alapból 7) nap után törlődnek. Egy megszakadt futás kérése a következő futáskor „hibás” lesz.
 - **Deploy:** a `var/export` legyen megosztott könyvtár (Deployer: `shared_dirs`), különben a kérések és a fájlok elvesznek.
-- Publikált fájl és admin lista exportja egyelőre nem kérhető háttérben.
+- Publikált fájl nem kérhető háttérben: azt a `hgabka:export:publish` parancs amúgy is előre elkészíti.
+
+### Admin lista a háttérben
+
+Az `AbstractAdminExport` leszármazottja is kérhető háttérben:
+
+```php
+#[AsExport(code: 'orders', label: 'Megrendelések', admin: OrderAdmin::class, background: true)]
+class OrderExport extends AbstractAdminExport
+```
+
+A lista fejlécében lévő gomb (órás ikon) a kérést sorba teszi, és a „Letöltések” oldalra visz. A fájlba az kerül, amit a lista a kéréskor mutatott: ugyanazok a szűrők, ugyanaz a rendezés és az admin állandó (persistent) paraméterei. A sorok a futáskori adatbázisból jönnek. A lekérdezés a kérő nevében fut, így a jogosultság szerinti szűrés (például a `configureQuery()`-ben) ugyanúgy érvényes, és az exportjogot a bundle futáskor és letöltéskor is ellenőrzi. Ami csak a felhasználó munkamenetében (session) van meg, az a parancsban nincs.
 
 ## Publikált exportok (árlisták, feedek)
 

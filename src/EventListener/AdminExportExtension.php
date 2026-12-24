@@ -57,6 +57,7 @@ final class AdminExportExtension extends AbstractAdminExtension
                     'url' => $url,
                     'label' => $definition->label,
                     'format' => $format->value,
+                    'background' => $definition->background,
                 ];
             }
         }

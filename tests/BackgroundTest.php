@@ -114,6 +114,27 @@ class BackgroundTest extends TestCase
         self::assertSame(Job::FAILED, $this->store()->all()[0]->status);
     }
 
+    public function testTheListOfAnAdminKeepsItsFilterAndSorting(): void
+    {
+        $client = $this->client('admin');
+        $this->entities(40);
+
+        foreach (['filter[name][value]=Item+1&filter[_sort_by]=name&filter[_sort_order]=DESC', 'filter[name][value]=Item+2&filter[_sort_by]=name&filter[_sort_order]=ASC'] as $query) {
+            $crawler = $client->request('GET', '/admin/tests/fixtures/item/list?' . $query);
+            $client->submit($crawler->filter('form[action*="/admin/exports/big_items/download.csv"]')->form());
+            self::assertTrue($client->getResponse()->isRedirect('/admin/exports'));
+        }
+        self::assertCount(2, $this->store()->all());
+
+        // both in one run: the list of the first one must not stay for the second
+        $output = $this->runQueued();
+        self::assertSame(2, substr_count($output, 'big_items: 11 rows'), $output);
+
+        $all = implode('', array_map(fn (Job $job): string => (string) file_get_contents($this->store()->filePath($job)), $this->store()->all()));
+        self::assertMatchesRegularExpression('/"Item 19";"Maker 19"\R"Item 18"/', $all);
+        self::assertMatchesRegularExpression('/"Item 2";"Maker 2"\R"Item 20"/', $all);
+    }
+
     public function testAStoppedRunAndTheOldOnes(): void
     {
         $this->client('admin');
@@ -145,9 +166,7 @@ class BackgroundTest extends TestCase
     public function testAnEntityUserIsLoadedAgain(): void
     {
         $this->client('admin');
-        $manager = $this->kernel?->getContainer()->get('test.service_container')->get('doctrine.orm.entity_manager');
-        self::assertInstanceOf(EntityManagerInterface::class, $manager);
-        new SchemaTool($manager)->createSchema($manager->getMetadataFactory()->getAllMetadata());
+        $manager = $this->entities(0);
         $manager->persist(new Account(5, 'anna@example.com'));
         $manager->flush();
 
@@ -173,6 +192,22 @@ class BackgroundTest extends TestCase
 
         self::assertSame(['admin'], $notices[0]->recipients);
         self::assertSame('hg_export.notification.ready', $notices[0]->title);
+    }
+
+    /**
+     * The tables, with so many items.
+     */
+    private function entities(int $items): EntityManagerInterface
+    {
+        $manager = $this->kernel?->getContainer()->get('test.service_container')->get('doctrine.orm.entity_manager');
+        self::assertInstanceOf(EntityManagerInterface::class, $manager);
+        new SchemaTool($manager)->createSchema($manager->getMetadataFactory()->getAllMetadata());
+        for ($i = 1; $i <= $items; ++$i) {
+            $manager->getConnection()->insert('Maker', ['id' => $i, 'name' => 'Maker ' . $i]);
+            $manager->getConnection()->insert('Item', ['id' => $i, 'name' => 'Item ' . $i, 'maker_id' => $i]);
+        }
+
+        return $manager;
     }
 
     /**

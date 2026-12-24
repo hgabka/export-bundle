@@ -21,6 +21,7 @@ final readonly class Job
 
     /**
      * @param array<array-key, mixed> $input    what was sent in the form of the parameters, as it came
+     * @param array<array-key, mixed> $query    of the list of an admin: its filters, sorting and persistent parameters
      * @param string                  $user     the identifier of who asked for it
      * @param string                  $owner    how that user is found again, see JobUser
      * @param string                  $origin   "https://example.com", for the addresses in the file
@@ -41,6 +42,7 @@ final readonly class Job
         public ?int $finishedAt = null,
         public ?int $rows = null,
         public ?string $filename = null,
+        public array $query = [],
     ) {
     }
 
@@ -103,6 +105,7 @@ final readonly class Job
             is_int($data['finishedAt'] ?? null) ? $data['finishedAt'] : null,
             is_int($data['rows'] ?? null) ? $data['rows'] : null,
             is_string($data['filename'] ?? null) ? $data['filename'] : null,
+            is_array($data['query'] ?? null) ? $data['query'] : [],
         );
     }
 }

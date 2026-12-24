@@ -5,6 +5,7 @@ namespace Hgabka\ExportBundle\Background;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\Persistence\ManagerRegistry;
 use Hgabka\ExportBundle\Exception\ExportException;
+use Hgabka\ExportBundle\Export\AbstractAdminExport;
 use Hgabka\ExportBundle\Export\ExportContext;
 use Hgabka\ExportBundle\Export\ExportInterface;
 use Hgabka\ExportBundle\Export\Format;
@@ -14,9 +15,13 @@ use Hgabka\ExportBundle\Exporter;
 use Hgabka\ExportBundle\ExportRegistry;
 use InvalidArgumentException;
 use Psr\Log\LoggerInterface;
+use Sonata\AdminBundle\Admin\AdminInterface;
+use Sonata\AdminBundle\Admin\Pool;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Symfony\Component\HttpFoundation\Session\Session;
+use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Symfony\Component\Routing\RequestContext;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
 use Symfony\Component\Security\Core\Authorization\AuthorizationCheckerInterface;
@@ -47,6 +52,7 @@ final readonly class BackgroundRunner
         private ?LocaleSwitcher $locales = null,
         private ?RequestContext $context = null,
         private ?ManagerRegistry $doctrine = null,
+        private ?Pool $admins = null,
         private ?JobNotifier $notifier = null,
         private ?LoggerInterface $logger = null,
     ) {
@@ -162,8 +168,10 @@ final readonly class BackgroundRunner
      */
     private function write(Job $job): Job
     {
-        $request = Request::create($job->origin . $job->basePath . '/');
+        $request = Request::create($job->origin . $job->basePath . '/', 'GET', $job->query);
         $request->setLocale($job->locale);
+        // an empty one: the admin and the exports may ask for it
+        $request->setSession(new Session(new MockArraySessionStorage()));
         $previous = null === $this->context ? null : clone $this->context;
         $this->context?->fromRequest($request)->setBaseUrl($job->basePath);
         $this->requests->push($request);
@@ -175,6 +183,9 @@ final readonly class BackgroundRunner
             $export = $this->registry->get($job->code);
             $format = Format::from($job->format);
             $parameters = $this->parameters($export, $job);
+            if (null !== $definition->admin) {
+                $parameters[AbstractAdminExport::ADMIN] = $this->admin($definition->admin, $request);
+            }
 
             $filename = $this->exporter->filename($export, new ExportContext($format, $parameters));
             $rows = $this->exporter->toFile($export, $this->store->filePath($job), $format, $parameters);
@@ -188,6 +199,26 @@ final readonly class BackgroundRunner
                     ->setHttpPort($previous->getHttpPort())->setHttpsPort($previous->getHttpsPort());
             }
         }
+    }
+
+    /**
+     * The admin with the list as it was asked for; the user must still be allowed to export it.
+     *
+     * @throws ExportException
+     * @throws Throwable
+     *
+     * @return AdminInterface<object>
+     */
+    private function admin(string $code, Request $request): AdminInterface
+    {
+        $admins = $this->admins ?? throw new ExportException('The export of a list needs sonata-project/admin-bundle.');
+        $request->attributes->set('_sonata_admin', $code);
+        // a new one for every job: the admins are not shared services, so no list of an earlier job stays in it
+        $admin = $admins->getInstance($code);
+        $admin->setRequest($request);
+        $admin->checkAccess('export');
+
+        return $admin;
     }
 
     /**
