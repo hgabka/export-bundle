@@ -61,6 +61,9 @@ class ExportPass implements CompilerPassInterface
             if ([] === $formats) {
                 throw new InvalidArgumentException(sprintf('The export "%s" has no format.', $attribute->code));
             }
+            if ($attribute->minRows < 0 || (null !== $attribute->maxDrop && ($attribute->maxDrop < 0 || $attribute->maxDrop > 99))) {
+                throw new InvalidArgumentException(sprintf('The export "%s": minRows cannot be negative, maxDrop is a percent from 0 to 99.', $attribute->code));
+            }
             if (null !== $attribute->publish) {
                 if (1 !== preg_match('/^[\p{L}\p{N}_\-][\p{L}\p{N}_.\-]*$/u', $attribute->publish)) {
                     throw new InvalidArgumentException(sprintf('The file "%s" of the export "%s" must be a plain file name.', $attribute->publish, $attribute->code));
@@ -83,6 +86,8 @@ class ExportPass implements CompilerPassInterface
                 'formats' => array_map(static fn (Format $format): string => $format->value, $formats),
                 'role' => $attribute->role ?? $defaultRole,
                 'publish' => $attribute->publish,
+                'minRows' => $attribute->minRows,
+                'maxDrop' => $attribute->maxDrop,
             ];
         }
 

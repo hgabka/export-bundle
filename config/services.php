@@ -8,7 +8,9 @@ use Hgabka\ExportBundle\Exporter;
 use Hgabka\ExportBundle\ExportRegistry;
 use Hgabka\ExportBundle\Publish\ExportStateInterface;
 use Hgabka\ExportBundle\Publish\JsonFileState;
+use Hgabka\ExportBundle\Publish\PublishHistoryInterface;
 use Hgabka\ExportBundle\Publish\Publisher;
+use Hgabka\ExportBundle\Publish\PublishNotifier;
 use Hgabka\ExportBundle\Writer\CsvOptions;
 use Hgabka\ExportBundle\Writer\CsvWriterFactory;
 use Hgabka\ExportBundle\Writer\JsonWriterFactory;
@@ -63,6 +65,10 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
 
     $services->set(JsonFileState::class)->args([param('hgabka_export.publish.state_file')]);
     $services->alias(ExportStateInterface::class, JsonFileState::class);
+    $services->alias(PublishHistoryInterface::class, JsonFileState::class);
+    if (array_key_exists('HgabkaNotificationBundle', $bundles)) {
+        $services->set(PublishNotifier::class);
+    }
     $services->set(Publisher::class)
         ->arg('$directory', param('hgabka_export.publish.directory'))
         ->arg('$webPath', param('hgabka_export.publish.web_path'))

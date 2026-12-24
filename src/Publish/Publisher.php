@@ -4,6 +4,7 @@ namespace Hgabka\ExportBundle\Publish;
 
 use DateTimeImmutable;
 use Hgabka\ExportBundle\Exception\ExportException;
+use Hgabka\ExportBundle\Exception\PublishRejectedException;
 use Hgabka\ExportBundle\ExportDefinition;
 use Hgabka\ExportBundle\Exporter;
 use Hgabka\ExportBundle\ExportRegistry;
@@ -23,27 +24,50 @@ final readonly class Publisher
         private ExportStateInterface $state,
         private string $directory,
         private string $webPath,
+        private PublishHistoryInterface $history,
         private ?LoggerInterface $logger = null,
+        private ?PublishNotifier $notifier = null,
     ) {
     }
 
     /**
      * Makes the file again; a switched off export is left alone.
      *
+     * @param bool $force puts the file in place however few rows it has
+     *
+     * @throws PublishRejectedException too few rows: the old file stays
      * @throws ExportException
      * @throws RandomException
      * @throws InvalidArgumentException
      *
      * @return ?int the number of rows, null: it is switched off
      */
-    public function publish(string $code): ?int
+    public function publish(string $code, bool $force = false): ?int
     {
         $definition = $this->published($code);
         if (!$this->state->isActive($code)) {
             return null;
         }
 
-        return $this->exporter->toFile($this->registry->get($code), $this->path($code), $definition->formats[0]);
+        $guard = $force ? null : function (int $rows) use ($definition): void {
+            $this->check($definition, $rows);
+        };
+
+        try {
+            $rows = $this->exporter->toFile($this->registry->get($code), $this->path($code), $definition->formats[0], guard: $guard);
+        } catch (Throwable $e) {
+            if ($e instanceof PublishRejectedException) {
+                $this->history->recordRejected($code, $e->rows);
+            }
+            $this->notifier?->failed($definition, $e);
+
+            throw $e;
+        }
+
+        $this->history->recordPublished($code, $rows);
+        $this->notifier?->succeeded($definition);
+
+        return $rows;
     }
 
     /**
@@ -54,23 +78,25 @@ final readonly class Publisher
      */
     public function publishAll(string ...$codes): array
     {
-        $results = [];
-        foreach ([] === $codes ? array_keys($this->registry->published()) : $codes as $code) {
-            $code = (string) $code;
+        return $this->round(array_map('strval', $codes), false);
+    }
 
-            try {
-                $rows = $this->publish($code);
-                if (null === $rows) {
-                    $this->delete($code);
-                }
-                $results[] = new PublishResult($code, null !== $rows, $rows);
-            } catch (Throwable $e) {
-                $this->logger?->error('The export "{code}" could not be published.', ['code' => $code, 'exception' => $e]);
-                $results[] = new PublishResult($code, true, null, $e);
-            }
-        }
+    /**
+     * The same, without the protection against too few rows.
+     *
+     * @return list<PublishResult>
+     */
+    public function forceAll(string ...$codes): array
+    {
+        return $this->round(array_map('strval', $codes), true);
+    }
 
-        return $results;
+    /**
+     * The rows of the file that was thrown away since the last good one; null: none was.
+     */
+    public function rejectedRows(string $code): ?int
+    {
+        return $this->history->rejectedRows($code);
     }
 
     public function isActive(string $code): bool
@@ -118,6 +144,46 @@ final readonly class Publisher
         $time = is_file($path) ? filemtime($path) : false;
 
         return false === $time ? null : new DateTimeImmutable()->setTimestamp($time);
+    }
+
+    /**
+     * @param array<array-key, string> $codes empty: all of them
+     *
+     * @return list<PublishResult>
+     */
+    private function round(array $codes, bool $force): array
+    {
+        $results = [];
+        foreach ([] === $codes ? array_keys($this->registry->published()) : $codes as $code) {
+            $code = (string) $code;
+
+            try {
+                $rows = $this->publish($code, $force);
+                if (null === $rows) {
+                    $this->delete($code);
+                }
+                $results[] = new PublishResult($code, null !== $rows, $rows);
+            } catch (Throwable $e) {
+                $this->logger?->error('The export "{code}" could not be published.', ['code' => $code, 'exception' => $e]);
+                $results[] = new PublishResult($code, true, null, $e);
+            }
+        }
+
+        return $results;
+    }
+
+    /**
+     * @throws PublishRejectedException
+     */
+    private function check(ExportDefinition $definition, int $rows): void
+    {
+        $previous = $this->history->publishedRows($definition->code);
+        if ($rows < $definition->minRows) {
+            throw new PublishRejectedException(sprintf('Only %d rows, at least %d are needed: the old file stays.', $rows, $definition->minRows), $rows, $previous);
+        }
+        if (null !== $definition->maxDrop && null !== $previous && $rows * 100 < $previous * (100 - $definition->maxDrop)) {
+            throw new PublishRejectedException(sprintf('%d rows after %d is a bigger fall than %d%%: the old file stays.', $rows, $previous, $definition->maxDrop), $rows, $previous);
+        }
     }
 
     /**

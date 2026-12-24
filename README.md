@@ -70,7 +70,16 @@ class ProductExport extends AbstractExport
 
 A sorok lehetnek objektumok vagy tömbök. A címkék fordítási kulcsok is lehetnek. Ha nincs ilyen fordítás, maga a szöveg jelenik meg.
 
-Ennyi elég: az export megjelenik a `/admin/exports` oldalon XLSX és CSV gombbal, az oldalsó menüben pedig az „Exportok” pont.
+Ennyi elég: az export megjelenik a `/admin/exports` oldalon XLSX és CSV gombbal, az oldalsó menüben pedig az „Exportok” csoport.
+
+A felületnek két, külön oldala van, mindkettő a Sonata listáinak kinézetével, „Szűrők” dobozzal:
+
+| Oldal | Mit mutat | Szűrhető |
+|---|---|---|
+| Letöltések (`/admin/exports`) | a kérésre letöltött exportok | név, csoport |
+| Árlisták (`/admin/exports/pricelists`) | a publikált fájlok (`publish`) | név, csoport, fájl, állapot |
+
+A menüpontok közül csak az látszik, amelyikben a felhasználónak van joga legalább egy exporthoz. A paraméteres export űrlapjáról „Vissza” gomb visz a listára.
 
 ### Cellaérték: `value` és `formatter`
 
@@ -99,6 +108,7 @@ $columns
 | `formats` | csak ezek tölthetők le, a publikált fájl az első szerint készül; ha kimarad: `XmlExportInterface` esetén `[Format::Xml]`, egyébként `[Format::Xlsx, Format::Csv]` |
 | `role` | ki látja és töltheti le; üresen a `default_role` (`ROLE_SUPER_ADMIN`) |
 | `publish` | fájlnév: ettől lesz publikált export (lásd lent) |
+| `minRows`, `maxDrop` | a publikált fájl védelme a gyanúsan kevés sortól (lásd „Feed-védelem”) |
 
 ### Használat kódból
 
@@ -184,7 +194,7 @@ bin/console hgabka:export:publish              # mind
 bin/console hgabka:export:publish pricelist    # csak ez
 ```
 
-A felületen lehet névre, csoportra vagy fájlnévre keresni. Frissíteni lehet egyenként, a kijelölteket vagy mindet; egy árlista ki- és bekapcsolható (kikapcsoláskor a fájl törlődik), és látszik az utolsó frissítés ideje. Ha egy export hibázik, a régi fájlja marad, a többi pedig elkészül; a parancs ilyenkor hibakóddal lép ki.
+Az „Árlisták” oldalon frissíteni lehet egyenként, a kijelölteket vagy mindet; egy árlista ki- és bekapcsolható (kikapcsoláskor a fájl törlődik), és látszik az utolsó frissítés ideje. Ha egy export hibázik, a régi fájlja marad, a többi pedig elkészül; a parancs ilyenkor hibakóddal lép ki.
 
 Kódból, például árváltozás után:
 
@@ -201,6 +211,31 @@ A publikált fájl a `formats` első eleme szerint készül, a neve a `publish`.
 #[AsExport(code: 'arlista', label: 'Árlista', formats: [Format::Csv], publish: 'arlista.csv')]  // jó
 #[AsExport(code: 'arlista', label: 'Árlista', formats: [Format::Csv], publish: 'arlista.xlsx')] // hiba
 ```
+
+### Feed-védelem
+
+Ha a forrás hiba nélkül túl kevés sort ad (elromlott szűrés, üres import), az új fájl nem írja felül a régit:
+
+```php
+#[AsExport(code: 'arlista', label: 'Árlista', formats: [Format::Csv], publish: 'arlista.csv', minRows: 100, maxDrop: 30)]
+```
+
+| Mező | Alapból | Mikor tartja vissza a fájlt |
+|---|---|---|
+| `minRows` | `1` | ha ennél kevesebb a sor; `0`: az üres fájl is jó |
+| `maxDrop` | nincs | ha a sorok száma ennél több százalékkal esett az utoljára kiírt fájlhoz képest |
+
+Visszatartáskor a régi fájl marad, a parancs hibakóddal lép ki, az „Árlisták” oldalon pedig megjelenik a „visszatartva” címke. Ha a visszaesés jogos, a „Mégis frissítem” gombbal vagy a `--force` kapcsolóval felülírható:
+
+```bash
+bin/console hgabka:export:publish arlista --force
+```
+
+Kódból: `$publisher->publish('arlista')` ilyenkor `PublishRejectedException`-t dob, `publish('arlista', true)` védelem nélkül ír.
+
+A [hgabka/notification-bundle](https://github.com/hgabka/notification-bundle) mellett a visszatartott vagy hibás fájlról az admin csengője is szól (az export szerepkörének), és az értesítés magától lezárul, amikor a fájl elkészül.
+
+A sorszámok a `state_file`-ban vannak, ezért annak a deployt is túl kell élnie. Saját tároláshoz a `PublishHistoryInterface` aliasolható.
 
 ### Időzítés
 

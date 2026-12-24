@@ -2,7 +2,7 @@
 
 namespace Hgabka\ExportBundle\Controller;
 
-use Hgabka\ExportBundle\Exception\ExportException;
+use Hgabka\ExportBundle\Exception\PublishRejectedException;
 use Hgabka\ExportBundle\Export\Format;
 use Hgabka\ExportBundle\Export\ParameterizedExportInterface;
 use Hgabka\ExportBundle\ExportDefinition;
@@ -38,6 +38,7 @@ use Twig\Environment;
 use function count;
 use function in_array;
 use function is_array;
+use function is_string;
 
 /**
  * The page of the exports in the admin. Every export is guarded by its role.
@@ -65,43 +66,36 @@ final readonly class ExportController
     }
 
     /**
+     * The exports that are downloaded.
+     *
      * @throws AccessDeniedException
-     * @throws ExportException
+     * @throws BadRequestException
+     * @throws InvalidArgumentException
      * @throws Throwable
      */
     public function list(Request $request): Response
     {
-        $granted = $this->granted();
-        if ([] === $granted) {
-            throw new AccessDeniedException();
+        $downloads = array_filter($this->granted(), static fn (ExportDefinition $d): bool => null === $d->publish);
+        if ([] === $downloads && [] !== array_intersect_key($this->granted(), $this->registry->published())) {
+            return $this->back($request);
         }
 
-        $query = trim($request->query->getString('q'));
-        $downloads = $published = [];
-        foreach ($granted as $code => $definition) {
-            if ('' !== $query && !$this->matches($definition, $query)) {
-                continue;
-            }
-            if (null === $definition->publish) {
-                $downloads[$definition->group][] = $definition;
+        return $this->page('@HgabkaExport/list.html.twig', 'hg_export.title', 'hgabka_export_list', $downloads, $request);
+    }
 
-                continue;
-            }
-            $published[$definition->group][] = [
-                'definition' => $definition,
-                'active' => $this->publisher->isActive($code),
-                'at' => $this->publisher->publishedAt($code),
-                'url' => $this->publisher->url($code),
-            ];
-        }
+    /**
+     * The price lists and the other published files.
+     *
+     * @throws AccessDeniedException
+     * @throws BadRequestException
+     * @throws InvalidArgumentException
+     * @throws Throwable
+     */
+    public function pricelists(Request $request): Response
+    {
+        $published = array_intersect_key($this->granted(), $this->registry->published());
 
-        return new Response($this->twig->render('@HgabkaExport/list.html.twig', [
-            'base_template' => $this->templates->getTemplate('layout'),
-            'downloads' => $downloads,
-            'published' => $published,
-            'query' => $query,
-            'has_published' => [] !== array_intersect_key($granted, $this->registry->published()),
-        ]));
+        return $this->page('@HgabkaExport/pricelists.html.twig', 'hg_export.pricelists', 'hgabka_export_pricelists', $published, $request);
     }
 
     /**
@@ -130,6 +124,8 @@ final readonly class ExportController
             if (!$form->isSubmitted() || !$form->isValid()) {
                 return new Response($this->twig->render('@HgabkaExport/parameters.html.twig', [
                     'base_template' => $this->templates->getTemplate('layout'),
+                    'page_title' => null === $definition->publish ? 'hg_export.title' : 'hg_export.pricelists',
+                    'list_route' => null === $definition->publish ? 'hgabka_export_list' : 'hgabka_export_pricelists',
                     'definition' => $definition,
                     'format' => $format,
                     'form' => $form->createView(),
@@ -157,13 +153,14 @@ final readonly class ExportController
         if (null !== $code) {
             $this->publishedDefinition($code);
             $codes = [$code];
+            $force = $request->request->getBoolean('force');
         } else {
             $codes = array_keys(array_intersect_key($this->granted(), $this->registry->published()));
         }
 
-        $this->publishCodes($request, $codes);
+        $this->publishCodes($request, $codes, $force ?? false);
 
-        return $this->back();
+        return $this->back($request);
     }
 
     /**
@@ -190,7 +187,7 @@ final readonly class ExportController
             $this->publishCodes($request, $codes);
         }
 
-        return $this->back();
+        return $this->back($request);
     }
 
     /**
@@ -212,10 +209,73 @@ final readonly class ExportController
             $this->flash($request, 'success', $active ? 'hg_export.flash.enabled' : 'hg_export.flash.disabled', ['%export%' => $this->label($code)]);
         } catch (Throwable $e) {
             $this->logger?->error('The export "{code}" could not be switched.', ['code' => $code, 'exception' => $e]);
-            $this->flash($request, 'danger', 'hg_export.flash.failed', ['%export%' => $this->label($code)]);
+            $this->flashFailure($request, $code, $e);
         }
 
-        return $this->back();
+        return $this->back($request);
+    }
+
+    /**
+     * A filtered list, the way the lists of the admin are.
+     *
+     * @param array<string, ExportDefinition> $definitions
+     *
+     * @throws AccessDeniedException
+     * @throws BadRequestException
+     * @throws InvalidArgumentException
+     * @throws Throwable
+     */
+    private function page(string $template, string $title, string $route, array $definitions, Request $request): Response
+    {
+        if ([] === $definitions) {
+            throw new AccessDeniedException();
+        }
+
+        $filter = $this->filter($request);
+        $items = $groups = [];
+        foreach ($definitions as $code => $definition) {
+            if ('' !== $definition->group) {
+                $groups[$definition->group] = $this->translator->trans($definition->group);
+            }
+            $item = ['definition' => $definition];
+            if (null !== $definition->publish) {
+                $item['active'] = $this->publisher->isActive($code);
+                $item['at'] = $this->publisher->publishedAt($code);
+                $item['url'] = $this->publisher->url($code);
+                $item['rejected'] = $item['active'] ? $this->publisher->rejectedRows($code) : null;
+            }
+            if ($this->matches($definition, $filter, $item['active'] ?? true)) {
+                $items[] = $item;
+            }
+        }
+
+        return new Response($this->twig->render($template, [
+            'base_template' => $this->templates->getTemplate('layout'),
+            'page_title' => $title,
+            'list_route' => $route,
+            'items' => $items,
+            'groups' => $groups,
+            'filter' => $filter,
+        ]));
+    }
+
+    /**
+     * The filled fields of the filter.
+     *
+     * @throws BadRequestException
+     *
+     * @return array<string, string>
+     */
+    private function filter(Request $request): array
+    {
+        $filter = [];
+        foreach ($request->query->all('filter') as $field => $value) {
+            if (in_array($field, ['name', 'group', 'file', 'active'], true) && is_string($value) && '' !== trim($value)) {
+                $filter[$field] = trim($value);
+            }
+        }
+
+        return $filter;
     }
 
     /**
@@ -224,13 +284,14 @@ final readonly class ExportController
      * @throws SessionNotFoundException
      * @throws InvalidArgumentException
      */
-    private function publishCodes(Request $request, array $codes): void
+    private function publishCodes(Request $request, array $codes, bool $force = false): void
     {
         // publishAll with no code means all of them: nothing granted must publish nothing
-        $results = [] === $codes ? [] : $this->publisher->publishAll(...array_map('strval', $codes));
+        $codes = array_map('strval', $codes);
+        $results = [] === $codes ? [] : ($force ? $this->publisher->forceAll(...$codes) : $this->publisher->publishAll(...$codes));
         $failed = array_filter($results, static fn ($result): bool => null !== $result->error);
         foreach ($failed as $result) {
-            $this->flash($request, 'danger', 'hg_export.flash.failed', ['%export%' => $this->label($result->code)]);
+            $this->flashFailure($request, $result->code, $result->error);
         }
         if (count($failed) < count($results)) {
             $this->flash($request, 'success', 'hg_export.flash.published');
@@ -238,15 +299,31 @@ final readonly class ExportController
     }
 
     /**
-     * In the name as it is shown, the group or the file name; upper and lower case are the same.
+     * @throws SessionNotFoundException
+     * @throws InvalidArgumentException
+     */
+    private function flashFailure(Request $request, string $code, ?Throwable $error): void
+    {
+        if ($error instanceof PublishRejectedException) {
+            $this->flash($request, 'warning', 'hg_export.flash.rejected', ['%export%' => $this->label($code), '%rows%' => (string) $error->rows]);
+        } else {
+            $this->flash($request, 'danger', 'hg_export.flash.failed', ['%export%' => $this->label($code)]);
+        }
+    }
+
+    /**
+     * Upper and lower case are the same.
+     *
+     * @param array<string, string> $filter
      *
      * @throws InvalidArgumentException
      */
-    private function matches(ExportDefinition $definition, string $query): bool
+    private function matches(ExportDefinition $definition, array $filter, bool $active): bool
     {
-        $texts = [$this->translator->trans($definition->label), '' === $definition->group ? '' : $this->translator->trans($definition->group), (string) $definition->publish];
-
-        return array_any($texts, static fn (string $text): bool => false !== mb_stripos($text, $query));
+        return (!isset($filter['name']) || false !== mb_stripos($this->translator->trans($definition->label), $filter['name']))
+            && (!isset($filter['group']) || $definition->group === $filter['group'])
+            && (!isset($filter['file']) || false !== mb_stripos((string) $definition->publish, $filter['file']))
+            && (!isset($filter['active']) || ('1' === $filter['active']) === $active);
     }
 
     /**
@@ -317,13 +394,16 @@ final readonly class ExportController
     }
 
     /**
+     * To the price lists, filtered as they were.
+     *
+     * @throws BadRequestException
      * @throws InvalidArgumentException
      * @throws InvalidParameterException
      * @throws MissingMandatoryParametersException
      * @throws RouteNotFoundException
      */
-    private function back(): RedirectResponse
+    private function back(Request $request): RedirectResponse
     {
-        return new RedirectResponse($this->urls->generate('hgabka_export_list'));
+        return new RedirectResponse($this->urls->generate('hgabka_export_pricelists', ['filter' => $this->filter($request)]));
     }
 }

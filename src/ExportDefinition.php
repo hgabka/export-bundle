@@ -19,6 +19,8 @@ final readonly class ExportDefinition
         public array $formats,
         public string $role,
         public ?string $publish,
+        public int $minRows = 1,
+        public ?int $maxDrop = null,
     ) {
     }
 }

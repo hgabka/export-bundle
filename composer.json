@@ -34,6 +34,7 @@
         "doctrine/dbal": "^4.0",
         "doctrine/orm": "^3.0",
         "doctrine/persistence": "^3.0|^4.0",
+        "hgabka/notification-bundle": "^8.0",
         "hgabka/utils-bundle": "^8.16.0",
         "phpstan/phpstan": "^2.4",
         "phpunit/phpunit": "^11.0|^12.0|^13.0",
@@ -53,7 +54,8 @@
         "sonata-project/admin-bundle": "For the download page of the admin",
         "symfony/form": "For exports asking for parameters on the download page",
         "doctrine/orm": "The memory of long exports of entities stays flat",
-        "hgabka/cron-bundle": "Runs hgabka:export:publish daily, without settings"
+        "hgabka/cron-bundle": "Runs hgabka:export:publish daily, without settings",
+        "hgabka/notification-bundle": "Tells the admin when a published file could not be made or was held back"
     },
     "autoload": {
         "psr-4": {
@@ -144,6 +146,10 @@
         {
             "type": "vcs",
             "url": "https://github.com/hgabka/cron-bundle.git"
+        },
+        {
+            "type": "vcs",
+            "url": "https://github.com/hgabka/notification-bundle.git"
         }
     ]
 }

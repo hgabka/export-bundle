@@ -1,9 +1,8 @@
 hg_export:
     menu: Exports
-    list: Downloads and price lists
+    list: Downloads
+    pricelists: Price lists
     title: Exports
-    downloads: Downloads
-    published: Published files
     name: Name
     file: File
     published_at: Last made
@@ -16,13 +15,27 @@ hg_export:
     back: Back
     'yes': 'yes'
     'no': 'no'
-    search: Search
-    clear_search: Show all
     no_match: Nothing matches.
     publish_selected: Refresh selected
+    filters: Filters
+    group: Group
+    all: All
+    status: Status
+    active: switched on
+    actions: Actions
+    results: '%count% items'
+    back_to_list: Back to the list
+    select_all: Select all
+    rejected: 'held back: %rows% rows'
+    force: Replace anyway
+    force_confirm: 'The current file will be replaced by one of %rows% rows. Are you sure?'
+    notification:
+        rejected: '%export%: only %rows% rows, the old file stays'
+        failed: '%export%: the file could not be updated'
     cron:
         publish: Makes the price lists and other published export files again
     flash:
+        rejected: '%export%: only %rows% rows, so the old file stays.'
         nothing_selected: Nothing is selected.
         published: The files are up to date.
         failed: 'Failed: %export%. See the log for the details.'

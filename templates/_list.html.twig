@@ -1,0 +1,75 @@
+{# the frame of a list, the way the lists of Sonata look: the filters in a box that opens from the header #}
+{% extends '@HgabkaExport/_page.html.twig' %}
+
+{% block list_filters_actions %}
+    <ul class="nav navbar-nav navbar-right">
+        <li class="sonata-actions">
+            <a href="#hg-export-filters" class="sonata-ba-action" data-toggle="collapse" role="button" aria-controls="hg-export-filters" aria-expanded="{{ filter ? 'true' : 'false' }}">
+                <i class="fa fa-filter" aria-hidden="true"></i> {{ 'hg_export.filters'|trans }}
+                {% if filter %}<span class="badge">{{ filter|length }}</span>{% endif %}
+                <b class="caret"></b>
+            </a>
+        </li>
+    </ul>
+{% endblock %}
+
+{% block sonata_admin_content %}
+    {# the flash messages of Sonata are inside the block this one replaces #}
+    {{ include('@SonataTwig/FlashMessage/render.html.twig') }}
+
+    <div class="row">
+        <div class="col-xs-12 sonata-filters-box collapse{{ filter ? ' in' }}" id="hg-export-filters">
+            <div class="box box-primary">
+                <div class="box-body">
+                    <form class="sonata-filter-form form-horizontal" method="get" action="{{ path(list_route) }}" role="form">
+                        <div class="form-group">
+                            <label class="col-sm-3 control-label" for="hg-export-filter-name">{{ 'hg_export.name'|trans }}</label>
+                            <div class="col-sm-6"><input type="search" class="form-control" id="hg-export-filter-name" name="filter[name]" value="{{ filter.name|default('') }}"></div>
+                        </div>
+                        {% if groups %}
+                            <div class="form-group">
+                                <label class="col-sm-3 control-label" for="hg-export-filter-group">{{ 'hg_export.group'|trans }}</label>
+                                <div class="col-sm-6">
+                                    <select class="form-control" id="hg-export-filter-group" name="filter[group]">
+                                        <option value="">{{ 'hg_export.all'|trans }}</option>
+                                        {% for value, label in groups %}
+                                            <option value="{{ value }}"{{ filter.group|default('') == value ? ' selected' }}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                        {% endif %}
+                        {% block filter_fields %}{% endblock %}
+                        <div class="form-group">
+                            <div class="col-sm-offset-3 col-sm-9">
+                                <button type="submit" class="btn btn-primary"><i class="fa fa-filter" aria-hidden="true"></i> {{ 'btn_filter'|trans({}, 'SonataAdminBundle') }}</button>
+                                <a class="btn btn-default" href="{{ path(list_route) }}">{{ 'link_reset_filter'|trans({}, 'SonataAdminBundle') }}</a>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-xs-12">
+            <div class="box box-primary">
+                <div class="box-body{{ items ? ' table-responsive no-padding' }}">
+                    {% if items %}
+                        <table class="table table-bordered table-striped table-hover sonata-ba-list">
+                            {% block table %}{% endblock %}
+                        </table>
+                    {% else %}
+                        <div class="info-box">
+                            <span class="info-box-icon bg-aqua"><i class="fa fa-arrow-circle-right" aria-hidden="true"></i></span>
+                            <div class="info-box-content"><span class="info-box-text">{{ 'hg_export.no_match'|trans }}</span></div>
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="box-footer">
+                    {% block footer %}{% endblock %}
+                    <span class="pull-right">{{ 'hg_export.results'|trans({'%count%': items|length}) }}</span>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}

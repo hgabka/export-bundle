@@ -1,9 +1,8 @@
 hg_export:
     menu: Exportok
-    list: Letöltések és árlisták
+    list: Letöltések
+    pricelists: Árlisták
     title: Exportok
-    downloads: Letölthető exportok
-    published: Publikált fájlok
     name: Név
     file: Fájl
     published_at: Utolsó frissítés
@@ -16,13 +15,27 @@ hg_export:
     back: Vissza
     'yes': igen
     'no': nem
-    search: Keresés
-    clear_search: Mind látszik
     no_match: Nincs találat.
     publish_selected: Kijelöltek frissítése
+    filters: Szűrők
+    group: Csoport
+    all: Mind
+    status: Állapot
+    active: bekapcsolva
+    actions: Műveletek
+    results: '%count% elem'
+    back_to_list: Vissza a listához
+    select_all: Mind kijelölése
+    rejected: 'visszatartva: %rows% sor'
+    force: Mégis frissítem
+    force_confirm: 'A fájl %rows% sorral felülírja a mostanit. Biztosan?'
+    notification:
+        rejected: '%export%: csak %rows% sor készült, a régi fájl maradt'
+        failed: '%export%: a fájl frissítése nem sikerült'
     cron:
         publish: Az árlisták és más publikált export fájlok frissítése
     flash:
+        rejected: '%export%: csak %rows% sor készült, ezért a régi fájl maradt.'
         nothing_selected: Nincs kijelölve egy árlista sem.
         published: A frissítés elkészült.
         failed: 'Nem sikerült: %export%. A részletek a naplóban vannak.'

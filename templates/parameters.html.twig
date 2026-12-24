@@ -1,5 +1,14 @@
 {% extends '@HgabkaExport/_page.html.twig' %}
 
+{% block breadcrumb_items %}
+    <li><a href="{{ path(list_route) }}">{{ page_title|trans }}</a></li>
+    <li class="active"><span>{{ definition.label|trans }}</span></li>
+{% endblock %}
+
+{% block actions %}
+    <li><a class="sonata-action-element" href="{{ path(list_route) }}"><i class="fa fa-list" aria-hidden="true"></i> {{ 'hg_export.back_to_list'|trans }}</a></li>
+{% endblock %}
+
 {% block sonata_admin_content %}
     {# the flash messages of Sonata are inside the block this one replaces #}
     {{ include('@SonataTwig/FlashMessage/render.html.twig') }}
@@ -12,7 +21,7 @@
             <div class="box-body">{{ form_widget(form) }}</div>
             <div class="box-footer">
                 <button class="btn btn-primary" type="submit"><i class="fa fa-download" aria-hidden="true"></i> {{ 'hg_export.download'|trans }}</button>
-                <a class="btn btn-default" href="{{ path('hgabka_export_list') }}">{{ 'hg_export.back'|trans }}</a>
+                <a class="btn btn-default" href="{{ path(list_route) }}"><i class="fa fa-arrow-left" aria-hidden="true"></i> {{ 'hg_export.back'|trans }}</a>
             </div>
         {{ form_end(form) }}
     </div>

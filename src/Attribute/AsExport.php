@@ -16,6 +16,9 @@ final readonly class AsExport
      *                               XmlExportInterface, XLSX and CSV for the others
      * @param ?string       $role    who may see it in the admin; empty: the default_role
      * @param ?string       $publish the file name of a published export, e.g. "google.xml"
+     * @param int           $minRows a published file with fewer rows is thrown away, the old one stays; 0: an empty one
+     *                               is fine too
+     * @param ?int          $maxDrop the same if the rows fell by more than this many percent since the last file
      */
     public function __construct(
         public string $code,
@@ -24,6 +27,8 @@ final readonly class AsExport
         public ?array $formats = null,
         public ?string $role = null,
         public ?string $publish = null,
+        public int $minRows = 1,
+        public ?int $maxDrop = null,
     ) {
     }
 }

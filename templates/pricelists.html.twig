@@ -1,0 +1,109 @@
+{% extends '@HgabkaExport/_list.html.twig' %}
+
+{% block actions %}
+    <li>
+        <form method="post" action="{{ path('hgabka_export_publish_all', {filter: filter}) }}">
+            <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
+            <button class="btn btn-link navbar-btn sonata-action-element" type="submit"><i class="fa fa-sync" aria-hidden="true"></i> {{ 'hg_export.publish_all'|trans }}</button>
+        </form>
+    </li>
+{% endblock %}
+
+{% block filter_fields %}
+    <div class="form-group">
+        <label class="col-sm-3 control-label" for="hg-export-filter-file">{{ 'hg_export.file'|trans }}</label>
+        <div class="col-sm-6"><input type="search" class="form-control" id="hg-export-filter-file" name="filter[file]" value="{{ filter.file|default('') }}"></div>
+    </div>
+    <div class="form-group">
+        <label class="col-sm-3 control-label" for="hg-export-filter-active">{{ 'hg_export.status'|trans }}</label>
+        <div class="col-sm-6">
+            <select class="form-control" id="hg-export-filter-active" name="filter[active]">
+                <option value="">{{ 'hg_export.all'|trans }}</option>
+                <option value="1"{{ filter.active|default('') == '1' ? ' selected' }}>{{ 'hg_export.active'|trans }}</option>
+                <option value="0"{{ filter.active|default('') == '0' ? ' selected' }}>{{ 'hg_export.inactive'|trans }}</option>
+            </select>
+        </div>
+    </div>
+{% endblock %}
+
+{% block table %}
+    <thead>
+        <tr class="sonata-ba-list-field-header">
+            <th class="sonata-ba-list-field-header-batch"><input type="checkbox" id="hg-export-select-all" aria-label="{{ 'hg_export.select_all'|trans }}"></th>
+            <th>{{ 'hg_export.name'|trans }}</th>
+            <th>{{ 'hg_export.group'|trans }}</th>
+            <th>{{ 'hg_export.file'|trans }}</th>
+            <th>{{ 'hg_export.published_at'|trans }}</th>
+            <th>{{ 'hg_export.status'|trans }}</th>
+            <th>{{ 'hg_export.actions'|trans }}</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in items %}
+            <tr>
+                <td class="sonata-ba-list-field-batch" style="vertical-align: middle;">
+                    {# the check boxes belong to the form of the footer by their form attribute: the rows have forms of their own #}
+                    {% if item.active %}
+                        <input type="checkbox" name="codes[]" value="{{ item.definition.code }}" form="hg-export-selected" aria-label="{{ item.definition.label|trans }}">
+                    {% endif %}
+                </td>
+                <td style="vertical-align: middle;">{{ item.definition.label|trans }}</td>
+                <td style="vertical-align: middle;">{{ item.definition.group ? item.definition.group|trans }}</td>
+                <td style="vertical-align: middle;">
+                    {% if item.at %}
+                        <a href="{{ app.request.basePath ~ item.url }}" target="_blank" rel="noopener">{{ item.definition.publish }}</a>
+                    {% else %}
+                        {{ item.definition.publish }}
+                    {% endif %}
+                </td>
+                <td style="vertical-align: middle;">{{ item.at ? item.at|date('Y-m-d H:i') : '–' }}</td>
+                <td style="vertical-align: middle;"><span class="label label-{{ item.active ? 'success' : 'default' }}">{{ (item.active ? 'hg_export.active' : 'hg_export.inactive')|trans }}</span>
+                    {% if item.rejected is not null %}
+                        <span class="label label-warning">{{ 'hg_export.rejected'|trans({'%rows%': item.rejected}) }}</span>
+                    {% endif %}
+                </td>
+                <td class="sonata-ba-list-field-actions" style="white-space: nowrap;">
+                    {% if item.active %}
+                        <form method="post" action="{{ path('hgabka_export_publish', {code: item.definition.code, filter: filter}) }}" style="display: inline-block;">
+                            <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
+                            <button class="btn btn-default btn-sm" type="submit"><i class="fa fa-sync" aria-hidden="true"></i> {{ 'hg_export.publish'|trans }}</button>
+                        </form>
+                    {% endif %}
+                    {% if item.rejected is not null %}
+                        <form method="post" action="{{ path('hgabka_export_publish', {code: item.definition.code, filter: filter}) }}" style="display: inline-block;">
+                            <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
+                            <input type="hidden" name="force" value="1">
+                            <button class="btn btn-warning btn-sm" type="submit" onclick="return confirm({{ 'hg_export.force_confirm'|trans({'%rows%': item.rejected})|json_encode|e('html_attr') }});"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> {{ 'hg_export.force'|trans }}</button>
+                        </form>
+                    {% endif %}
+                    <form method="post" action="{{ path('hgabka_export_toggle', {code: item.definition.code, filter: filter}) }}" style="display: inline-block;">
+                        <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
+                        <button class="btn btn-default btn-sm" type="submit"><i class="fa fa-power-off" aria-hidden="true"></i> {{ (item.active ? 'hg_export.disable' : 'hg_export.enable')|trans }}</button>
+                    </form>
+                </td>
+            </tr>
+        {% endfor %}
+    </tbody>
+{% endblock %}
+
+{% block footer %}
+    {% if items %}
+        <form id="hg-export-selected" method="post" action="{{ path('hgabka_export_publish_selected', {filter: filter}) }}" style="display: inline-block;">
+            <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
+            <button class="btn btn-primary btn-sm" type="submit"><i class="fa fa-check-square" aria-hidden="true"></i> {{ 'hg_export.publish_selected'|trans }}</button>
+        </form>
+        <script>
+            jQuery(function ($) {
+                // "ifChanged" is the event of iCheck, which Sonata puts on the check boxes
+                $('#hg-export-select-all').on('ifChanged change', function () {
+                    var boxes = $(this).closest('table').find('td.sonata-ba-list-field-batch input[type="checkbox"]');
+                    if (Admin.get_config('USE_ICHECK')) {
+                        boxes.iCheck(this.checked ? 'check' : 'uncheck');
+                    } else {
+                        boxes.prop('checked', this.checked);
+                    }
+                });
+            });
+        </script>
+    {% endif %}
+{% endblock %}

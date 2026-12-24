@@ -34,10 +34,16 @@ class AdminPageTest extends TestCase
         self::assertSame(200, $client->getResponse()->getStatusCode());
         $text = $crawler->filter('.content')->text();
         self::assertStringContainsString('Products', $text);
-        self::assertStringContainsString('feed.xml', $text);
+        // the price lists have a page of their own
+        self::assertStringNotContainsString('feed.xml', $text);
         self::assertStringNotContainsString('Limited', $text);
-        // the item of the sidebar
+        // the items of the sidebar
         self::assertCount(1, $crawler->filter('.sidebar-menu a[href="/admin/exports"]'));
+        self::assertCount(1, $crawler->filter('.sidebar-menu a[href="/admin/exports/pricelists"]'));
+
+        $text = $client->request('GET', '/admin/exports/pricelists')->filter('.content')->text();
+        self::assertStringContainsString('feed.xml', $text);
+        self::assertStringNotContainsString('Products', $text);
     }
 
     public function testAUserWithoutAnyRoleSeesNothing(): void
@@ -79,9 +85,9 @@ class AdminPageTest extends TestCase
         $client = $this->client('admin');
         $file = $this->directory . '/public/export/feed.xml';
 
-        $client->request('GET', '/admin/exports');
+        $client->request('GET', '/admin/exports/pricelists');
         $client->submitForm('Refresh all');
-        self::assertTrue($client->getResponse()->isRedirect('/admin/exports'));
+        self::assertTrue($client->getResponse()->isRedirect('/admin/exports/pricelists'));
         self::assertFileExists($file);
 
         $crawler = $client->followRedirect();
@@ -95,19 +101,26 @@ class AdminPageTest extends TestCase
         self::assertFileExists($file);
     }
 
-    public function testSearch(): void
+    public function testFilter(): void
     {
         $client = $this->client('admin');
-        $crawler = $client->request('GET', '/admin/exports?q=FEED.x');
-        $text = $crawler->filter('.content')->text();
-        self::assertStringContainsString('feed.xml', $text);
-        self::assertStringNotContainsString('Products', $text);
-        // "all" is offered although the search hides the others
-        self::assertStringContainsString('Refresh all', $text);
+        $text = $client->request('GET', '/admin/exports?filter[name]=PRODU')->filter('.content')->text();
+        self::assertStringContainsString('Products', $text);
+        self::assertStringContainsString('1 items', $text);
 
-        $crawler = $client->request('GET', '/admin/exports?q=nothing-like-this');
+        $crawler = $client->request('GET', '/admin/exports?filter[name]=nothing-like-this');
         self::assertSame(200, $client->getResponse()->getStatusCode());
         self::assertStringContainsString('Nothing matches.', $crawler->filter('.content')->text());
+
+        $crawler = $client->request('GET', '/admin/exports/pricelists?filter[file]=FEED.x&filter[active]=1');
+        self::assertStringContainsString('feed.xml', $crawler->filter('.content')->text());
+        $crawler = $client->request('GET', '/admin/exports/pricelists?filter[active]=0');
+        self::assertStringContainsString('Nothing matches.', $crawler->filter('.content')->text());
+
+        // the filter stays after an action
+        $client->request('GET', '/admin/exports/pricelists?filter[file]=feed');
+        $client->submitForm('Refresh all');
+        self::assertTrue($client->getResponse()->isRedirect('/admin/exports/pricelists?filter%5Bfile%5D=feed'));
     }
 
     public function testRefreshSelected(): void
@@ -115,7 +128,7 @@ class AdminPageTest extends TestCase
         $client = $this->client('admin');
         $file = $this->directory . '/public/export/feed.xml';
 
-        $client->request('GET', '/admin/exports');
+        $client->request('GET', '/admin/exports/pricelists');
         $client->submitForm('Refresh selected');
         self::assertFileDoesNotExist($file);
         $crawler = $client->followRedirect();

@@ -10,6 +10,7 @@ use Symfony\Component\Console\Exception\InvalidArgumentException;
 use Symfony\Component\Console\Exception\LogicException;
 use Symfony\Component\Console\Input\InputArgument;
 use Symfony\Component\Console\Input\InputInterface;
+use Symfony\Component\Console\Input\InputOption;
 use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
@@ -30,7 +31,10 @@ class PublishCommand extends Command
      */
     protected function configure(): void
     {
-        $this->addArgument('codes', InputArgument::IS_ARRAY, 'Codes of the exports; empty: all of them');
+        $this
+            ->addArgument('codes', InputArgument::IS_ARRAY, 'Codes of the exports; empty: all of them')
+            ->addOption('force', 'f', InputOption::VALUE_NONE, 'Replace the files however few rows they have')
+        ;
     }
 
     /**
@@ -43,7 +47,8 @@ class PublishCommand extends Command
         $codes = $input->getArgument('codes');
 
         $status = self::SUCCESS;
-        foreach ($this->publisher->publishAll(...$codes) as $result) {
+        $results = $input->getOption('force') ? $this->publisher->forceAll(...$codes) : $this->publisher->publishAll(...$codes);
+        foreach ($results as $result) {
             if (null !== $result->error) {
                 $io->writeln(sprintf('<error>%s: %s</error>', $result->code, $result->error->getMessage()));
                 $status = self::FAILURE;

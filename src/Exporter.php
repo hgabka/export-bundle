@@ -2,6 +2,7 @@
 
 namespace Hgabka\ExportBundle;
 
+use Closure;
 use Hgabka\ExportBundle\Column\Column;
 use Hgabka\ExportBundle\Column\ColumnSet;
 use Hgabka\ExportBundle\Column\ValueReader;
@@ -39,6 +40,8 @@ final readonly class Exporter
      * after an error the previous file stays.
      *
      * @param array<array-key, mixed> $parameters
+     * @param ?Closure(int): void     $guard      gets the number of rows before the file is put in place; it keeps
+     *                                            the old one by throwing
      *
      * @throws ExportException
      * @throws RandomException
@@ -46,7 +49,7 @@ final readonly class Exporter
      *
      * @return int the number of rows
      */
-    public function toFile(ExportInterface $export, string $path, Format $format, array $parameters = []): int
+    public function toFile(ExportInterface $export, string $path, Format $format, array $parameters = [], ?Closure $guard = null): int
     {
         $directory = dirname($path);
         if (!is_dir($directory) && !@mkdir($directory, 0o775, true) && !is_dir($directory)) {
@@ -57,6 +60,9 @@ final readonly class Exporter
 
         try {
             $rows = $this->write($export, $temporary, new ExportContext($format, $parameters));
+            if (null !== $guard) {
+                $guard($rows);
+            }
             if (!@rename($temporary, $path)) {
                 throw new ExportException(sprintf('The file "%s" cannot be replaced.', $path));
             }
