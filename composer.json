@@ -21,6 +21,7 @@
     ],
     "require": {
         "php": "^8.4",
+        "ext-intl": "*",
         "ext-mbstring": "*",
         "ext-xmlwriter": "*",
         "phpoffice/phpspreadsheet": "^5.0",
@@ -32,6 +33,7 @@
     },
     "require-dev": {
         "doctrine/dbal": "^4.0",
+        "doctrine/doctrine-bundle": "^2.11|^3.0",
         "doctrine/orm": "^3.0",
         "doctrine/persistence": "^3.0|^4.0",
         "hgabka/notification-bundle": "^8.0",
@@ -39,6 +41,7 @@
         "phpstan/phpstan": "^2.4",
         "phpunit/phpunit": "^11.0|^12.0|^13.0",
         "sonata-project/admin-bundle": "^4.0",
+        "sonata-project/doctrine-orm-admin-bundle": "^4.0",
         "symfony/browser-kit": "^7.3|^8.0",
         "symfony/css-selector": "^7.3|^8.0",
         "symfony/form": "^7.3|^8.0",
@@ -55,7 +58,8 @@
         "symfony/form": "For exports asking for parameters on the download page",
         "doctrine/orm": "The memory of long exports of entities stays flat",
         "hgabka/cron-bundle": "Runs hgabka:export:publish daily, without settings",
-        "hgabka/notification-bundle": "Tells the admin when a published file could not be made or was held back"
+        "hgabka/notification-bundle": "Tells the admin when a published file could not be made or was held back",
+        "sonata-project/doctrine-orm-admin-bundle": "For the export of the filtered lists of the admin"
     },
     "autoload": {
         "psr-4": {

@@ -56,7 +56,7 @@
                         {{ item.definition.publish }}
                     {% endif %}
                 </td>
-                <td style="vertical-align: middle;">{{ item.at ? item.at|date('Y-m-d H:i') : '–' }}</td>
+                <td style="vertical-align: middle;">{{ item.at ?? '–' }}</td>
                 <td style="vertical-align: middle;"><span class="label label-{{ item.active ? 'success' : 'default' }}">{{ (item.active ? 'hg_export.active' : 'hg_export.inactive')|trans }}</span>
                     {% if item.rejected is not null %}
                         <span class="label label-warning">{{ 'hg_export.rejected'|trans({'%rows%': item.rejected}) }}</span>

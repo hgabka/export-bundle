@@ -2,16 +2,21 @@
 
 namespace Hgabka\ExportBundle\Controller;
 
+use DateTimeInterface;
 use Hgabka\ExportBundle\Exception\PublishRejectedException;
+use Hgabka\ExportBundle\Export\AbstractAdminExport;
 use Hgabka\ExportBundle\Export\Format;
 use Hgabka\ExportBundle\Export\ParameterizedExportInterface;
 use Hgabka\ExportBundle\ExportDefinition;
 use Hgabka\ExportBundle\Exporter;
 use Hgabka\ExportBundle\ExportRegistry;
 use Hgabka\ExportBundle\Publish\Publisher;
+use IntlDateFormatter;
 use InvalidArgumentException;
 use LogicException;
 use Psr\Log\LoggerInterface;
+use Sonata\AdminBundle\Admin\AdminInterface;
+use Sonata\AdminBundle\Admin\Pool;
 use Sonata\AdminBundle\Templating\TemplateRegistryInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Form\FormFactoryInterface;
@@ -34,6 +39,7 @@ use Symfony\Component\Security\Csrf\CsrfTokenManagerInterface;
 use Symfony\Contracts\Translation\TranslatorInterface;
 use Throwable;
 use Twig\Environment;
+use Twig\Extension\CoreExtension;
 
 use function count;
 use function in_array;
@@ -59,6 +65,8 @@ final readonly class ExportController
         private TranslatorInterface $translator,
         #[Autowire(service: 'sonata.admin.global_template_registry')]
         private TemplateRegistryInterface $templates,
+        #[Autowire(service: 'sonata.admin.pool')]
+        private Pool $admins,
         #[Autowire(service: 'form.factory')]
         private ?FormFactoryInterface $forms = null,
         private ?LoggerInterface $logger = null,
@@ -75,7 +83,7 @@ final readonly class ExportController
      */
     public function list(Request $request): Response
     {
-        $downloads = array_filter($this->granted(), static fn (ExportDefinition $d): bool => null === $d->publish);
+        $downloads = array_filter($this->granted(), static fn (ExportDefinition $d): bool => $d->isDownload());
         if ([] === $downloads && [] !== array_intersect_key($this->granted(), $this->registry->published())) {
             return $this->back($request);
         }
@@ -116,6 +124,7 @@ final readonly class ExportController
         }
 
         $export = $this->registry->get($code);
+        $admin = null === $definition->admin ? null : $this->admin($definition->admin, $request);
         $parameters = [];
         if ($export instanceof ParameterizedExportInterface) {
             $forms = $this->forms ?? throw new LogicException('The parameters of an export need symfony/form.');
@@ -125,7 +134,8 @@ final readonly class ExportController
                 return new Response($this->twig->render('@HgabkaExport/parameters.html.twig', [
                     'base_template' => $this->templates->getTemplate('layout'),
                     'page_title' => null === $definition->publish ? 'hg_export.title' : 'hg_export.pricelists',
-                    'list_route' => null === $definition->publish ? 'hgabka_export_list' : 'hgabka_export_pricelists',
+                    'list_url' => $admin?->generateUrl('list', ['filter' => $admin->getFilterParameters()])
+                        ?? $this->urls->generate(null === $definition->publish ? 'hgabka_export_list' : 'hgabka_export_pricelists'),
                     'definition' => $definition,
                     'format' => $format,
                     'form' => $form->createView(),
@@ -133,6 +143,10 @@ final readonly class ExportController
             }
             $data = $form->getData();
             $parameters = is_array($data) ? $data : ['data' => $data];
+        }
+
+        if (null !== $admin) {
+            $parameters[AbstractAdminExport::ADMIN] = $admin;
         }
 
         return $this->exporter->toResponse($export, $format, $parameters);
@@ -216,6 +230,27 @@ final readonly class ExportController
     }
 
     /**
+     * The admin of a list export, with the filters of the request; the user must be allowed to export it.
+     *
+     * @throws AccessDeniedException
+     * @throws NotFoundHttpException
+     * @throws Throwable
+     *
+     * @return AdminInterface<object>
+     */
+    private function admin(string $code, Request $request): AdminInterface
+    {
+        $admin = $this->admins->getInstance($code);
+        if ($admin->isChild()) {
+            throw new NotFoundHttpException();
+        }
+        $admin->setRequest($request);
+        $admin->checkAccess('export');
+
+        return $admin;
+    }
+
+    /**
      * A filtered list, the way the lists of the admin are.
      *
      * @param array<string, ExportDefinition> $definitions
@@ -240,7 +275,8 @@ final readonly class ExportController
             $item = ['definition' => $definition];
             if (null !== $definition->publish) {
                 $item['active'] = $this->publisher->isActive($code);
-                $item['at'] = $this->publisher->publishedAt($code);
+                $at = $this->publisher->publishedAt($code);
+                $item['at'] = null === $at ? null : $this->date($at, $request->getLocale());
                 $item['url'] = $this->publisher->url($code);
                 $item['rejected'] = $item['active'] ? $this->publisher->rejectedRows($code) : null;
             }
@@ -257,6 +293,26 @@ final readonly class ExportController
             'groups' => $groups,
             'filter' => $filter,
         ]));
+    }
+
+    /**
+     * "2026. december 1. 9:05": the month by its name, in the time zone the pages show.
+     *
+     * @throws InvalidArgumentException
+     * @throws Throwable
+     */
+    private function date(DateTimeInterface $date, string $locale): string
+    {
+        $formatter = new IntlDateFormatter(
+            $locale,
+            IntlDateFormatter::NONE,
+            IntlDateFormatter::NONE,
+            $this->twig->getExtension(CoreExtension::class)->getTimezone(),
+            null,
+            $this->translator->trans('hg_export.date_pattern'),
+        );
+
+        return (string) $formatter->format($date);
     }
 
     /**

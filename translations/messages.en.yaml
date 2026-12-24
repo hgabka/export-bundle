@@ -32,6 +32,7 @@ hg_export:
     notification:
         rejected: '%export%: only %rows% rows, the old file stays'
         failed: '%export%: the file could not be updated'
+    date_pattern: 'd MMMM y, H:mm'
     cron:
         publish: Makes the price lists and other published export files again
     flash:

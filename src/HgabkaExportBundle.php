@@ -5,6 +5,7 @@ namespace Hgabka\ExportBundle;
 use Hgabka\ExportBundle\Attribute\AsExport;
 use Hgabka\ExportBundle\Controller\ExportController;
 use Hgabka\ExportBundle\DependencyInjection\Compiler\ExportPass;
+use Hgabka\ExportBundle\EventListener\AdminExportExtension;
 use Hgabka\ExportBundle\EventListener\AdminMenuListener;
 use InvalidArgumentException;
 use RuntimeException;
@@ -96,6 +97,7 @@ class HgabkaExportBundle extends AbstractBundle
         if (array_key_exists('SonataAdminBundle', $bundles) && class_exists(SonataAdminBundle::class)) {
             $services = $container->services()->defaults()->autowire()->autoconfigure();
             $services->set(ExportController::class);
+            $services->set(AdminExportExtension::class)->tag('sonata.admin.extension', ['global' => true]);
             $services->set(AdminMenuListener::class)
                 ->tag('kernel.event_listener', ['event' => 'sonata.admin.event.configure.menu.sidebar'])
             ;

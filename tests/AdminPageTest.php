@@ -2,6 +2,8 @@
 
 namespace Hgabka\ExportBundle\Tests;
 
+use Doctrine\ORM\EntityManagerInterface;
+use Doctrine\ORM\Tools\SchemaTool;
 use Hgabka\ExportBundle\Controller\ExportController;
 use Hgabka\ExportBundle\Tests\Support\TemporaryDirectory;
 use Hgabka\ExportBundle\Tests\Support\TestKernel;
@@ -92,6 +94,11 @@ class AdminPageTest extends TestCase
 
         $crawler = $client->followRedirect();
         self::assertStringContainsString('The files are up to date.', $crawler->filter('.content')->text());
+        // the month by its name, the hour without a leading zero
+        touch($file, (int) mktime(9, 5, 0, 12, 1, 2026));
+        clearstatcache();
+        $crawler = $client->request('GET', '/admin/exports/pricelists');
+        self::assertStringContainsString('1 December 2026, 9:05', $crawler->filter('.content')->text());
         $client->submitForm('Switch off');
         self::assertFileDoesNotExist($file);
 
@@ -148,6 +155,55 @@ class AdminPageTest extends TestCase
         $client->request('POST', '/admin/exports/feed/toggle', ['_token' => 'wrong']);
 
         self::assertSame(403, $client->getResponse()->getStatusCode());
+    }
+
+    public function testTheExportOfAListFollowsItsFilterAndSorting(): void
+    {
+        $client = $this->client('admin');
+        $this->items(40);
+
+        $crawler = $client->request('GET', '/admin/tests/fixtures/item/list?filter[name][value]=Item+1&filter[_sort_by]=name&filter[_sort_order]=DESC');
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+        $link = $crawler->filter('a[href*="/admin/exports/items/download.csv"]');
+        self::assertCount(1, $link);
+
+        $client->click($link->link());
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+        $lines = array_values(array_filter(explode("\n", trim((string) $client->getInternalResponse()->getContent()))));
+        // "Item 1" and "Item 10" to "Item 19": more than a page of the list
+        self::assertCount(12, $lines);
+        self::assertStringContainsString('"Item 19";"Maker 19"', $lines[1]);
+        self::assertStringContainsString('"Item 1";"Maker 1"', $lines[11]);
+
+        // sorted by a related entity
+        $client->request('GET', '/admin/exports/items/download.csv?filter[_sort_by]=maker.name&filter[_sort_order]=ASC&filter[_per_page]=10');
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+        $lines = explode("\n", trim((string) $client->getInternalResponse()->getContent()));
+        self::assertCount(41, $lines);
+        // by the name of the maker "Maker 10" comes before "Maker 2", by the id it would not
+        self::assertStringContainsString('"Item 10"', $lines[2]);
+
+        // it is not among the downloads
+        self::assertStringNotContainsString('Item list', $client->request('GET', '/admin/exports')->filter('.content')->text());
+    }
+
+    public function testTheExportOfAListNeedsItsRole(): void
+    {
+        $client = $this->client('nobody');
+        $client->request('GET', '/admin/exports/items/download.csv');
+
+        self::assertSame(403, $client->getResponse()->getStatusCode());
+    }
+
+    private function items(int $count): void
+    {
+        $manager = $this->kernel?->getContainer()->get('test.service_container')->get('doctrine.orm.entity_manager');
+        self::assertInstanceOf(EntityManagerInterface::class, $manager);
+        new SchemaTool($manager)->createSchema($manager->getMetadataFactory()->getAllMetadata());
+        for ($i = 1; $i <= $count; ++$i) {
+            $manager->getConnection()->insert('Maker', ['id' => $i, 'name' => 'Maker ' . $i]);
+            $manager->getConnection()->insert('Item', ['id' => $i, 'name' => 'Item ' . $i, 'maker_id' => $i]);
+        }
     }
 
     private function client(string $user): KernelBrowser

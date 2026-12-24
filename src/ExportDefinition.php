@@ -21,6 +21,15 @@ final readonly class ExportDefinition
         public ?string $publish,
         public int $minRows = 1,
         public ?int $maxDrop = null,
+        public ?string $admin = null,
     ) {
+    }
+
+    /**
+     * On the page of the downloads: neither a file nor the export of a list.
+     */
+    public function isDownload(): bool
+    {
+        return null === $this->publish && null === $this->admin;
     }
 }

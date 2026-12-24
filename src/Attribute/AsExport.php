@@ -19,6 +19,8 @@ final readonly class AsExport
      * @param int           $minRows a published file with fewer rows is thrown away, the old one stays; 0: an empty one
      *                               is fine too
      * @param ?int          $maxDrop the same if the rows fell by more than this many percent since the last file
+     * @param ?string       $admin   the class or service id of a Sonata admin: the export of its list, see
+     *                               AbstractAdminExport
      */
     public function __construct(
         public string $code,
@@ -29,6 +31,7 @@ final readonly class AsExport
         public ?string $publish = null,
         public int $minRows = 1,
         public ?int $maxDrop = null,
+        public ?string $admin = null,
     ) {
     }
 }

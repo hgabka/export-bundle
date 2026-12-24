@@ -81,6 +81,19 @@ A felületnek két, külön oldala van, mindkettő a Sonata listáinak kinézet�
 
 A menüpontok közül csak az látszik, amelyikben a felhasználónak van joga legalább egy exporthoz. A paraméteres export űrlapjáról „Vissza” gomb visz a listára.
 
+### A letöltött fájl neve
+
+Alapból az osztálynév és a dátum: `EanListExport` → `ean_list_2026-12-24.xlsx`. A `filename()` felülírásával állítható; a kiterjesztést a bundle teszi hozzá a formátum szerint.
+
+```php
+public function filename(ExportContext $context): string
+{
+    return 'rendelesek_' . date('Y-m-d_H-i'); // rendelesek_2026-12-24_14-05.xlsx
+}
+```
+
+A `$context`-ből a formátum (`$context->format`) és a paraméteres export űrlapjának adatai (`$context->get('from')`) is elérhetők. Ékezetes név is lehet; a `/`, `\` és `%` helyére `_` kerül. A publikált fájl nevét nem ez, hanem az `AsExport` `publish` mezője adja.
+
 ### Cellaérték: `value` és `formatter`
 
 | Paraméter | Mit kap | Mire való |
@@ -107,6 +120,7 @@ $columns
 | `label`, `group` | név és csoport a felületen |
 | `formats` | csak ezek tölthetők le, a publikált fájl az első szerint készül; ha kimarad: `XmlExportInterface` esetén `[Format::Xml]`, egyébként `[Format::Xlsx, Format::Csv]` |
 | `role` | ki látja és töltheti le; üresen a `default_role` (`ROLE_SUPER_ADMIN`) |
+| `admin` | egy Sonata admin osztálya vagy szolgáltatásazonosítója: az export a listájából indul (lásd „Admin lista exportja”) |
 | `publish` | fájlnév: ettől lesz publikált export (lásd lent) |
 | `minRows`, `maxDrop` | a publikált fájl védelme a gyanúsan kevés sortól (lásd „Feed-védelem”) |
 
@@ -177,6 +191,46 @@ class OrderExport extends AbstractExport implements ParameterizedExportInterface
 ```
 
 Kódból: `$exporter->toResponse($orderExport, Format::Csv, ['from' => $from, 'to' => $to])`.
+
+## Admin lista exportja
+
+Egy Sonata lista exportja ugyanolyan export osztály, csak a sorokat nem az osztály adja: a lista aktuális szűrése és rendezése szerint jönnek, minden lapról.
+
+### Mi kell hozzá
+
+1. `sonata-project/doctrine-orm-admin-bundle` (ORM-es admin; más modellkezelő listája nem exportálható).
+2. A bundle útvonalai az admin előtagja alatt (lásd „Telepítés”); nélkülük a gombok nem jelennek meg.
+3. Egy `AbstractAdminExport`-ból származó export osztály, az `AsExport` `admin` mezőjével. Az érték az admin osztálya vagy szolgáltatásazonosítója (pl. `admin.order`); ha ugyanazt az osztályt több admin használja, az azonosító kell. Rossz érték a konténer fordításakor hiba.
+4. A felhasználónak az export `role`-ja (alapból `ROLE_SUPER_ADMIN`) **és** az admin `export` joga (role alapú biztonsági kezelőnél az `admin.order` azonosítójú adminnál `ROLE_ADMIN_ORDER_EXPORT`, a szuperadminnak megvan).
+5. Ajánlott: a Sonata saját exportjának kikapcsolása az adminban (lásd lent).
+
+Az adminban ezen kívül nem kell semmit módosítani.
+
+```php
+use Hgabka\ExportBundle\Export\AbstractAdminExport;
+
+#[AsExport(code: 'orders', label: 'Rendelések', admin: OrderAdmin::class, formats: [Format::Xlsx, Format::Csv])]
+class OrderListExport extends AbstractAdminExport
+{
+    public function columns(ColumnSet $columns, ExportContext $context): void
+    {
+        $columns->add('number', 'Rendelésszám')->add('customer.name', 'Vevő')->add('total', 'Összeg');
+    }
+}
+```
+
+Az admin listájának fejlécében formátumonként megjelenik egy gomb (kettőtől a „Műveletek” menüben). A lekérdezést az admin építi fel, így a `configureQuery` korlátozásai érvényesek. A „Letöltések” oldalon ez az export nem jelenik meg, és nem publikálható.
+
+A Sonata saját exportgombjait érdemes ilyenkor kikapcsolni az adminban:
+
+```php
+public function getExportFormats(): array
+{
+    return [];
+}
+```
+
+Korlátok: gyerek admin listája nem exportálható; több elemű (to-many) kapcsolat szerinti rendezést az export figyelmen kívül hagy, ahogy a Sonata sajátja is. A sorokat a `rows()` metódus adja, felülírható.
 
 ## Publikált exportok (árlisták, feedek)
 

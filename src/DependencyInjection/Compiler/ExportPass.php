@@ -15,6 +15,9 @@ use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Exception\InvalidArgumentException;
 use Symfony\Component\DependencyInjection\Reference;
 
+use function count;
+use function in_array;
+
 use const PATHINFO_EXTENSION;
 
 /**
@@ -64,6 +67,13 @@ class ExportPass implements CompilerPassInterface
             if ($attribute->minRows < 0 || (null !== $attribute->maxDrop && ($attribute->maxDrop < 0 || $attribute->maxDrop > 99))) {
                 throw new InvalidArgumentException(sprintf('The export "%s": minRows cannot be negative, maxDrop is a percent from 0 to 99.', $attribute->code));
             }
+            $admin = null;
+            if (null !== $attribute->admin) {
+                if (null !== $attribute->publish) {
+                    throw new InvalidArgumentException(sprintf('The export "%s" of an admin list cannot be published: there is no list without a request.', $attribute->code));
+                }
+                $admin = $this->adminCode($container, $attribute->code, $attribute->admin);
+            }
             if (null !== $attribute->publish) {
                 if (1 !== preg_match('/^[\p{L}\p{N}_\-][\p{L}\p{N}_.\-]*$/u', $attribute->publish)) {
                     throw new InvalidArgumentException(sprintf('The file "%s" of the export "%s" must be a plain file name.', $attribute->publish, $attribute->code));
@@ -88,6 +98,7 @@ class ExportPass implements CompilerPassInterface
                 'publish' => $attribute->publish,
                 'minRows' => $attribute->minRows,
                 'maxDrop' => $attribute->maxDrop,
+                'admin' => $admin,
             ];
         }
 
@@ -97,5 +108,24 @@ class ExportPass implements CompilerPassInterface
             ->setArgument('$exports', ServiceLocatorTagPass::register($container, $services))
             ->setArgument('$definitions', $definitions)
         ;
+    }
+
+    /**
+     * The code (service id) of the admin that is named by its id or class.
+     *
+     * @throws InvalidArgumentException
+     */
+    private function adminCode(ContainerBuilder $container, string $export, string $admin): string
+    {
+        $ids = array_keys($container->findTaggedServiceIds('sonata.admin'));
+        if (!in_array($admin, $ids, true)) {
+            $ids = array_values(array_filter($ids, static fn (string $id): bool => $container->getParameterBag()->resolveValue($container->getDefinition($id)->getClass() ?? $id) === $admin));
+            if (1 !== count($ids)) {
+                throw new InvalidArgumentException(sprintf('The export "%s" names the admin "%s": %d admins are such, exactly one is needed.', $export, $admin, count($ids)));
+            }
+            $admin = $ids[0];
+        }
+
+        return $admin;
     }
 }

@@ -32,6 +32,7 @@ hg_export:
     notification:
         rejected: '%export%: csak %rows% sor készült, a régi fájl maradt'
         failed: '%export%: a fájl frissítése nem sikerült'
+    date_pattern: 'y. MMMM d. H:mm'
     cron:
         publish: Az árlisták és más publikált export fájlok frissítése
     flash:

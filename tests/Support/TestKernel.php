@@ -3,6 +3,11 @@
 namespace Hgabka\ExportBundle\Tests\Support;
 
 use Hgabka\ExportBundle\HgabkaExportBundle;
+use Sonata\DoctrineORMAdminBundle\SonataDoctrineORMAdminBundle;
+use Hgabka\ExportBundle\Tests\Fixtures\ItemListExport;
+use Hgabka\ExportBundle\Tests\Fixtures\ItemAdmin;
+use Hgabka\ExportBundle\Tests\Fixtures\Entity\Item;
+use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
 use Hgabka\ExportBundle\Tests\Fixtures\FeedExport;
 use Hgabka\ExportBundle\Tests\Fixtures\LimitedExport;
 use Hgabka\ExportBundle\Tests\Fixtures\ProductExport;
@@ -46,6 +51,8 @@ final class TestKernel extends Kernel
         yield new SonataFormBundle();
         yield new SonataTwigBundle();
         yield new SonataAdminBundle();
+        yield new DoctrineBundle();
+        yield new SonataDoctrineORMAdminBundle();
         yield new HgabkaExportBundle();
     }
 
@@ -79,7 +86,14 @@ final class TestKernel extends Kernel
         $container->extension('twig', ['strict_variables' => true]);
         $container->extension('sonata_block', ['blocks' => ['sonata.admin.block.admin_list' => ['contexts' => ['admin']]]]);
 
+        $container->extension('doctrine', [
+            'dbal' => ['driver' => 'pdo_sqlite', 'path' => $this->directory . '/test.db'],
+            'orm' => ['mappings' => ['Fixtures' => ['type' => 'attribute', 'dir' => __DIR__ . '/../Fixtures/Entity', 'prefix' => 'Hgabka\\ExportBundle\\Tests\\Fixtures\\Entity', 'is_bundle' => false]]],
+        ]);
+
         $services = $container->services()->defaults()->autowire()->autoconfigure();
+        $services->set(ItemAdmin::class)->tag('sonata.admin', ['manager_type' => 'orm', 'model_class' => Item::class, 'label' => 'Items']);
+        $services->set(ItemListExport::class);
         $services->set('logger', NullLogger::class);
         $services->set(ProductExport::class);
         $services->set(FeedExport::class);
@@ -89,6 +103,8 @@ final class TestKernel extends Kernel
     protected function configureRoutes(RoutingConfigurator $routes): void
     {
         $routes->import('@SonataAdminBundle/Resources/config/routing/sonata_admin.php')->prefix('/admin');
+        // the pages of the admins themselves
+        $routes->import('.', 'sonata_admin')->prefix('/admin');
         $routes->import('@HgabkaExportBundle/config/routes.php')->prefix('/admin');
     }
 }
