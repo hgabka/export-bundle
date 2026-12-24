@@ -205,6 +205,28 @@ final readonly class ExportController
     }
 
     /**
+     * A new link for a protected file.
+     *
+     * @throws AccessDeniedException
+     * @throws BadRequestException
+     * @throws NotFoundHttpException
+     * @throws InvalidArgumentException
+     * @throws SessionNotFoundException
+     * @throws Throwable
+     */
+    public function renew(Request $request, string $code): RedirectResponse
+    {
+        $this->checkToken($request);
+        if (!$this->publishedDefinition($code)->protected) {
+            throw new NotFoundHttpException();
+        }
+        $this->publisher->renewToken($code);
+        $this->flash($request, 'success', 'hg_export.flash.renewed', ['%export%' => $this->label($code)]);
+
+        return $this->back($request);
+    }
+
+    /**
      * @throws AccessDeniedException
      * @throws BadRequestException
      * @throws NotFoundHttpException

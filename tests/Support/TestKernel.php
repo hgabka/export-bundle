@@ -10,6 +10,7 @@ use Hgabka\ExportBundle\Tests\Fixtures\Entity\Item;
 use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
 use Hgabka\ExportBundle\Tests\Fixtures\FeedExport;
 use Hgabka\ExportBundle\Tests\Fixtures\LimitedExport;
+use Hgabka\ExportBundle\Tests\Fixtures\PartnerExport;
 use Hgabka\ExportBundle\Tests\Fixtures\ProductExport;
 use Knp\Bundle\MenuBundle\KnpMenuBundle;
 use Psr\Log\NullLogger;
@@ -97,12 +98,14 @@ final class TestKernel extends Kernel
         $services->set('logger', NullLogger::class);
         $services->set(ProductExport::class);
         $services->set(FeedExport::class);
+        $services->set(PartnerExport::class);
         $services->set(LimitedExport::class);
     }
 
     protected function configureRoutes(RoutingConfigurator $routes): void
     {
         $routes->import('@SonataAdminBundle/Resources/config/routing/sonata_admin.php')->prefix('/admin');
+        $routes->import('@HgabkaExportBundle/config/public_routes.php');
         // the pages of the admins themselves
         $routes->import('.', 'sonata_admin')->prefix('/admin');
         $routes->import('@HgabkaExportBundle/config/routes.php')->prefix('/admin');

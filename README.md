@@ -121,6 +121,7 @@ $columns
 | `formats` | csak ezek tölthetők le, a publikált fájl az első szerint készül; ha kimarad: `XmlExportInterface` esetén `[Format::Xml]`, egyébként `[Format::Xlsx, Format::Csv]` |
 | `role` | ki látja és töltheti le; üresen a `default_role` (`ROLE_SUPER_ADMIN`) |
 | `admin` | egy Sonata admin osztálya vagy szolgáltatásazonosítója: az export a listájából indul (lásd „Admin lista exportja”) |
+| `protected` | a publikált fájl csak titkos tokenes linken érhető el (lásd „Védett feed”) |
 | `publish` | fájlnév: ettől lesz publikált export (lásd lent) |
 | `minRows`, `maxDrop` | a publikált fájl védelme a gyanúsan kevés sortól (lásd „Feed-védelem”) |
 
@@ -264,6 +265,44 @@ A publikált fájl a `formats` első eleme szerint készül, a neve a `publish`.
 ```php
 #[AsExport(code: 'arlista', label: 'Árlista', formats: [Format::Csv], publish: 'arlista.csv')]  // jó
 #[AsExport(code: 'arlista', label: 'Árlista', formats: [Format::Csv], publish: 'arlista.xlsx')] // hiba
+```
+
+### Védett feed
+
+A publikált fájl alapból a `public` mappába kerül: aki tudja vagy kitalálja a címét, letöltheti. `protected: true` mellett a fájl a web gyökerén kívülre kerül, és csak titkos tokent tartalmazó linken érhető el, belépés nélkül:
+
+```php
+#[AsExport(code: 'partner_prices', label: 'Partner árlista', formats: [Format::Csv], publish: 'partner.csv', protected: true)]
+```
+
+```yaml
+# config/routes.yaml: előtag NÉLKÜL, és minden „mindent elkapó” útvonal előtt
+hgabka_export_public:
+    resource: '@HgabkaExportBundle/config/public_routes.php'
+```
+
+A link (`https://pelda.hu/export-feed/<token>/partner.csv`) az „Árlisták” oldalon másolható ki. Az „Új link” gomb tokent cserél, a régi link azonnal megszűnik. Rossz token, kikapcsolt vagy még el nem készült fájl egyaránt 404.
+
+Tudnivalók:
+
+- Egy exportnak egy linkje van. Ha partnerenként külön visszavonható link kell, partnerenként külön (örökölt) export osztály.
+- Ha egy eddig nyilvános export lesz védett, futtasd le a `hgabka:export:publish` parancsot: ez törli a `public` mappából a régi fájlt.
+- A token a címben van, ezért a webszerver naplójába is bekerül. Érzékeny adatnál ez nem helyettesíti a hitelesítést.
+- Ha a tűzfal alapból belépést kér, az `/export-feed` útvonalat `PUBLIC_ACCESS`-re kell állítani.
+- A `private_directory` és a `state_file` (itt vannak a tokenek) élje túl a deployt.
+
+Kódból: `$publisher->url('partner_prices')` a tokenes útvonalat adja.
+
+### Megerősítő ablak
+
+A „Mégis frissítem” és az „Új link” gomb megerősítést kér. Ha az admin betölti a [hgabka/utils-bundle](https://github.com/hgabka/utils-bundle) JS-ét, és a layoutban benne van a párbeszédablak váza is, a `myConfirm` jelenik meg, egyébként a böngésző saját ablaka:
+
+```twig
+{# az admin layoutjában #}
+{% block sonata_header %}
+    {% include '@HgabkaUtils/alert/alertify.html.twig' %}
+    {{ parent() }}
+{% endblock %}
 ```
 
 ### Feed-védelem
@@ -657,6 +696,7 @@ hgabka_export:
     publish:
         directory: '%kernel.project_dir%/public/export'
         web_path: /export
+        private_directory: '%kernel.project_dir%/var/export/files'
         state_file: '%kernel.project_dir%/var/export/state.json'
     csv:
         delimiter: ';'

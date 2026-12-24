@@ -3,12 +3,14 @@
 use Hgabka\ExportBundle\Column\ValueReader;
 use Doctrine\ORM\EntityManagerInterface;
 use Hgabka\ExportBundle\Command\PublishCommand;
+use Hgabka\ExportBundle\Controller\FeedController;
 use Hgabka\ExportBundle\Doctrine\EntityReleaser;
 use Hgabka\ExportBundle\Exporter;
 use Hgabka\ExportBundle\ExportRegistry;
 use Hgabka\ExportBundle\Publish\ExportStateInterface;
 use Hgabka\ExportBundle\Publish\JsonFileState;
 use Hgabka\ExportBundle\Publish\PublishHistoryInterface;
+use Hgabka\ExportBundle\Publish\PublishTokenInterface;
 use Hgabka\ExportBundle\Publish\Publisher;
 use Hgabka\ExportBundle\Publish\PublishNotifier;
 use Hgabka\ExportBundle\Writer\CsvOptions;
@@ -66,13 +68,16 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $services->set(JsonFileState::class)->args([param('hgabka_export.publish.state_file')]);
     $services->alias(ExportStateInterface::class, JsonFileState::class);
     $services->alias(PublishHistoryInterface::class, JsonFileState::class);
+    $services->alias(PublishTokenInterface::class, JsonFileState::class);
     if (array_key_exists('HgabkaNotificationBundle', $bundles)) {
         $services->set(PublishNotifier::class);
     }
     $services->set(Publisher::class)
         ->arg('$directory', param('hgabka_export.publish.directory'))
         ->arg('$webPath', param('hgabka_export.publish.web_path'))
+        ->arg('$privateDirectory', param('hgabka_export.publish.private_directory'))
         ->public()
     ;
     $services->set(PublishCommand::class);
+    $services->set(FeedController::class);
 };

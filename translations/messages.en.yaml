@@ -33,9 +33,14 @@ hg_export:
         rejected: '%export%: only %rows% rows, the old file stays'
         failed: '%export%: the file could not be updated'
     date_pattern: 'd MMMM y, H:mm'
+    protected: 'Protected: only the link opens it'
+    link: The link of the file
+    renew: New link
+    renew_confirm: 'A new link is made, the current one stops working at once. Are you sure?'
     cron:
         publish: Makes the price lists and other published export files again
     flash:
+        renewed: '%export%: there is a new link, the old one does not work any more.'
         rejected: '%export%: only %rows% rows, so the old file stays.'
         nothing_selected: Nothing is selected.
         published: The files are up to date.

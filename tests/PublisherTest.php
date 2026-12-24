@@ -143,7 +143,7 @@ class PublisherTest extends TestCase
             ['counted' => ['label' => 'L', 'group' => '', 'formats' => ['csv'], 'role' => 'ROLE_X', 'publish' => 'counted.csv', 'minRows' => $minRows, 'maxDrop' => $maxDrop]],
         );
 
-        return new Publisher($registry, TestExporter::create(), $state, $this->directory . '/public', '/export', $state, notifier: $notifier);
+        return new Publisher($registry, TestExporter::create(), $state, $this->directory . '/public', '/export', $state, $state, $this->directory . '/private', notifier: $notifier);
     }
 
     private function publisher(): Publisher
@@ -158,6 +158,6 @@ class PublisherTest extends TestCase
             ['broken' => $definition('broken.csv', 'csv'), 'feed' => $definition('feed.xml', 'xml'), 'products' => $definition(null, 'csv')],
         );
 
-        return new Publisher($registry, TestExporter::create(), $state = new JsonFileState($this->directory . '/var/state.json'), $this->directory . '/public', '/export', $state);
+        return new Publisher($registry, TestExporter::create(), $state = new JsonFileState($this->directory . '/var/state.json'), $this->directory . '/public', '/export', $state, $state, $this->directory . '/private');
     }
 }

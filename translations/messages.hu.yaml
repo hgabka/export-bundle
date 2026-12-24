@@ -33,9 +33,14 @@ hg_export:
         rejected: '%export%: csak %rows% sor készült, a régi fájl maradt'
         failed: '%export%: a fájl frissítése nem sikerült'
     date_pattern: 'y. MMMM d. H:mm'
+    protected: 'Védett: csak a linkkel érhető el'
+    link: A fájl linkje
+    renew: Új link
+    renew_confirm: 'Új link készül, a mostani azonnal megszűnik. Biztosan?'
     cron:
         publish: Az árlisták és más publikált export fájlok frissítése
     flash:
+        renewed: '%export%: új link készült, a régit már nem lehet használni.'
         rejected: '%export%: csak %rows% sor készült, ezért a régi fájl maradt.'
         nothing_selected: Nincs kijelölve egy árlista sem.
         published: A frissítés elkészült.

@@ -187,6 +187,52 @@ class AdminPageTest extends TestCase
         self::assertStringNotContainsString('Item list', $client->request('GET', '/admin/exports')->filter('.content')->text());
     }
 
+    public function testAProtectedFileNeedsItsToken(): void
+    {
+        $client = $this->client('admin');
+        // left there from the time it was public
+        mkdir($this->directory . '/public/export', 0o775, true);
+        file_put_contents($this->directory . '/public/export/partner.csv', 'old');
+
+        $client->request('GET', '/admin/exports/pricelists');
+        $client->submitForm('Refresh all');
+        self::assertFileDoesNotExist($this->directory . '/public/export/partner.csv');
+        self::assertFileExists($this->directory . '/var/export/files/partner.csv');
+
+        $crawler = $client->followRedirect();
+        $link = (string) $crawler->filter('input[readonly]')->attr('value');
+        self::assertMatchesRegularExpression('#^http://localhost/export-feed/[0-9a-f]{40}/partner\.csv$#', $link);
+
+        // a partner has no login
+        $client->setServerParameters([]);
+        $client->request('GET', $link);
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+        self::assertStringContainsString('text/csv', (string) $client->getResponse()->headers->get('Content-Type'));
+        self::assertStringContainsString('noindex', (string) $client->getResponse()->headers->get('X-Robots-Tag'));
+
+        foreach ([str_replace('/export-feed/', '/export-feed/x', $link), str_replace('partner.csv', 'feed.xml', $link)] as $wrong) {
+            $client->request('GET', $wrong);
+            self::assertSame(404, $client->getResponse()->getStatusCode());
+        }
+
+        $client->setServerParameters(['PHP_AUTH_USER' => 'admin', 'PHP_AUTH_PW' => 'x']);
+        $client->request('GET', '/admin/exports/pricelists');
+        self::assertStringContainsString('the current one stops working', (string) $client->getCrawler()->filter('button[data-hg-confirm]')->attr('data-hg-confirm'));
+        $client->submitForm('New link');
+        $new = (string) $client->followRedirect()->filter('input[readonly]')->attr('value');
+        self::assertNotSame($link, $new);
+        $client->request('GET', $link);
+        self::assertSame(404, $client->getResponse()->getStatusCode());
+        $client->request('GET', $new);
+        self::assertSame(200, $client->getResponse()->getStatusCode());
+
+        // switched off, there is nothing behind the link
+        $client->request('GET', '/admin/exports/pricelists?filter[file]=partner');
+        $client->submitForm('Switch off');
+        $client->request('GET', $new);
+        self::assertSame(404, $client->getResponse()->getStatusCode());
+    }
+
     public function testTheExportOfAListNeedsItsRole(): void
     {
         $client = $this->client('nobody');

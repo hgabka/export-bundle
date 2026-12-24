@@ -67,6 +67,9 @@ class ExportPass implements CompilerPassInterface
             if ($attribute->minRows < 0 || (null !== $attribute->maxDrop && ($attribute->maxDrop < 0 || $attribute->maxDrop > 99))) {
                 throw new InvalidArgumentException(sprintf('The export "%s": minRows cannot be negative, maxDrop is a percent from 0 to 99.', $attribute->code));
             }
+            if ($attribute->protected && null === $attribute->publish) {
+                throw new InvalidArgumentException(sprintf('The export "%s" is protected but publishes no file.', $attribute->code));
+            }
             $admin = null;
             if (null !== $attribute->admin) {
                 if (null !== $attribute->publish) {
@@ -99,6 +102,7 @@ class ExportPass implements CompilerPassInterface
                 'minRows' => $attribute->minRows,
                 'maxDrop' => $attribute->maxDrop,
                 'admin' => $admin,
+                'protected' => $attribute->protected,
             ];
         }
 

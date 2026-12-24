@@ -50,10 +50,15 @@
                 <td style="vertical-align: middle;">{{ item.definition.label|trans }}</td>
                 <td style="vertical-align: middle;">{{ item.definition.group ? item.definition.group|trans }}</td>
                 <td style="vertical-align: middle;">
-                    {% if item.at %}
-                        <a href="{{ app.request.basePath ~ item.url }}" target="_blank" rel="noopener">{{ item.definition.publish }}</a>
+                    {% if item.at and item.active %}
+                        <a href="{{ app.request.basePath ~ item.url }}" target="_blank" rel="noopener noreferrer">{{ item.definition.publish }}</a>
                     {% else %}
                         {{ item.definition.publish }}
+                    {% endif %}
+                    {% if item.definition.protected %}
+                        <i class="fa fa-lock text-muted" title="{{ 'hg_export.protected'|trans }}" aria-label="{{ 'hg_export.protected'|trans }}"></i>
+                        {# the whole address, to be given to a partner #}
+                        <input type="text" class="form-control input-sm" readonly onfocus="this.select();" value="{{ app.request.schemeAndHttpHost ~ app.request.basePath ~ item.url }}" aria-label="{{ 'hg_export.link'|trans }}">
                     {% endif %}
                 </td>
                 <td style="vertical-align: middle;">{{ item.at ?? '–' }}</td>
@@ -73,7 +78,13 @@
                         <form method="post" action="{{ path('hgabka_export_publish', {code: item.definition.code, filter: filter}) }}" style="display: inline-block;">
                             <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
                             <input type="hidden" name="force" value="1">
-                            <button class="btn btn-warning btn-sm" type="submit" onclick="return confirm({{ 'hg_export.force_confirm'|trans({'%rows%': item.rejected})|json_encode|e('html_attr') }});"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> {{ 'hg_export.force'|trans }}</button>
+                            <button class="btn btn-warning btn-sm" type="submit" data-hg-confirm="{{ 'hg_export.force_confirm'|trans({'%rows%': item.rejected}) }}"><i class="fa fa-exclamation-triangle" aria-hidden="true"></i> {{ 'hg_export.force'|trans }}</button>
+                        </form>
+                    {% endif %}
+                    {% if item.definition.protected %}
+                        <form method="post" action="{{ path('hgabka_export_renew', {code: item.definition.code, filter: filter}) }}" style="display: inline-block;">
+                            <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
+                            <button class="btn btn-default btn-sm" type="submit" data-hg-confirm="{{ 'hg_export.renew_confirm'|trans }}"><i class="fa fa-key" aria-hidden="true"></i> {{ 'hg_export.renew'|trans }}</button>
                         </form>
                     {% endif %}
                     <form method="post" action="{{ path('hgabka_export_toggle', {code: item.definition.code, filter: filter}) }}" style="display: inline-block;">
@@ -87,6 +98,21 @@
 {% endblock %}
 
 {% block footer %}
+    <script>
+        jQuery(function ($) {
+            // the dialog of hgabka/utils-bundle where the layout has it, else the one of the browser
+            $(document).on('click', 'button[data-hg-confirm]', function (event) {
+                event.preventDefault();
+                var form = this.form;
+                var text = this.getAttribute('data-hg-confirm');
+                if (window.myConfirm && document.getElementById('alertifyDialog')) {
+                    window.myConfirm(text, function () { form.submit(); });
+                } else if (window.confirm(text)) {
+                    form.submit();
+                }
+            });
+        });
+    </script>
     {% if items %}
         <form id="hg-export-selected" method="post" action="{{ path('hgabka_export_publish_selected', {filter: filter}) }}" style="display: inline-block;">
             <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">

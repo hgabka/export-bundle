@@ -22,6 +22,7 @@ final readonly class ExportDefinition
         public int $minRows = 1,
         public ?int $maxDrop = null,
         public ?string $admin = null,
+        public bool $protected = false,
     ) {
     }
 

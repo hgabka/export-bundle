@@ -25,6 +25,8 @@ final readonly class Publisher
         private string $directory,
         private string $webPath,
         private PublishHistoryInterface $history,
+        private PublishTokenInterface $tokens,
+        private string $privateDirectory,
         private ?LoggerInterface $logger = null,
         private ?PublishNotifier $notifier = null,
     ) {
@@ -45,6 +47,8 @@ final readonly class Publisher
     public function publish(string $code, bool $force = false): ?int
     {
         $definition = $this->published($code);
+        // a file that has just become protected (or public) must not stay where it was
+        $this->remove($this->otherPath($definition));
         if (!$this->state->isActive($code)) {
             return null;
         }
@@ -123,15 +127,46 @@ final readonly class Publisher
      */
     public function path(string $code): string
     {
-        return $this->directory . '/' . $this->published($code)->publish;
+        $definition = $this->published($code);
+
+        return ($definition->protected ? $this->privateDirectory : $this->directory) . '/' . $definition->publish;
+    }
+
+    /**
+     * The address of the file within the site; of a protected one with its token.
+     *
+     * @throws ExportException
+     * @throws RandomException
+     */
+    public function url(string $code): string
+    {
+        $definition = $this->published($code);
+        $file = rawurlencode((string) $definition->publish);
+
+        return $definition->protected ? '/export-feed/' . $this->tokens->token($code) . '/' . $file : $this->webPath . '/' . $file;
     }
 
     /**
      * @throws ExportException
+     * @throws RandomException
      */
-    public function url(string $code): string
+    public function isTokenValid(string $code, string $token): bool
     {
-        return $this->webPath . '/' . rawurlencode((string) $this->published($code)->publish);
+        return hash_equals($this->tokens->token($code), $token);
+    }
+
+    /**
+     * A new link for a protected file, the old one stops working.
+     *
+     * @throws ExportException
+     * @throws RandomException
+     */
+    public function renewToken(string $code): void
+    {
+        if (!$this->published($code)->protected) {
+            throw new ExportException(sprintf('The export "%s" has no token.', $code));
+        }
+        $this->tokens->renewToken($code);
     }
 
     /**
@@ -191,7 +226,20 @@ final readonly class Publisher
      */
     private function delete(string $code): void
     {
-        $path = $this->path($code);
+        $this->remove($this->path($code));
+        $this->remove($this->otherPath($this->published($code)));
+    }
+
+    private function otherPath(ExportDefinition $definition): string
+    {
+        return ($definition->protected ? $this->directory : $this->privateDirectory) . '/' . $definition->publish;
+    }
+
+    /**
+     * @throws ExportException
+     */
+    private function remove(string $path): void
+    {
         if (is_file($path) && !@unlink($path)) {
             throw new ExportException(sprintf('The file "%s" cannot be deleted.', $path));
         }
