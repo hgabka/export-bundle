@@ -4,6 +4,7 @@ namespace Hgabka\ExportBundle\Publish;
 
 use Hgabka\ExportBundle\Exception\PublishRejectedException;
 use Hgabka\ExportBundle\ExportDefinition;
+use Hgabka\ExportBundle\Notification\NotificationTypeProvider;
 use Hgabka\NotificationBundle\Notify\Notice;
 use Hgabka\NotificationBundle\Notify\NotifierInterface;
 use Hgabka\NotificationBundle\Notify\Severity;
@@ -42,6 +43,7 @@ final readonly class PublishNotifier
             route: 'hgabka_export_pricelists',
             role: $definition->role,
             standing: true,
+            type: NotificationTypeProvider::PUBLISH,
         ));
     }
 

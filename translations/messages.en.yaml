@@ -42,6 +42,9 @@ hg_export:
         rows: '%rows% rows'
         delete: 'Delete'
     notification:
+        type:
+            job: 'My exports, ready or failed'
+            publish: 'Troubles of the published export files'
         ready: 'Ready: %export%'
         job_failed: 'The export failed: %export%'
         rejected: '%export%: only %rows% rows, the old file stays'

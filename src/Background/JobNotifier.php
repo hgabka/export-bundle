@@ -2,6 +2,7 @@
 
 namespace Hgabka\ExportBundle\Background;
 
+use Hgabka\ExportBundle\Notification\NotificationTypeProvider;
 use Hgabka\NotificationBundle\Notify\Notice;
 use Hgabka\NotificationBundle\Notify\NotifierInterface;
 use Hgabka\NotificationBundle\Notify\Severity;
@@ -32,6 +33,7 @@ final readonly class JobNotifier
             severity: $done ? Severity::Info : Severity::Error,
             route: 'hgabka_export_list',
             recipients: [$job->user],
+            type: NotificationTypeProvider::JOB,
         ));
     }
 

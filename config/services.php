@@ -13,6 +13,7 @@ use Hgabka\ExportBundle\Controller\FeedController;
 use Hgabka\ExportBundle\Doctrine\EntityReleaser;
 use Hgabka\ExportBundle\Exporter;
 use Hgabka\ExportBundle\ExportRegistry;
+use Hgabka\ExportBundle\Notification\NotificationTypeProvider;
 use Hgabka\ExportBundle\Publish\ExportStateInterface;
 use Hgabka\ExportBundle\Publish\JsonFileState;
 use Hgabka\ExportBundle\Publish\PublishHistoryInterface;
@@ -77,6 +78,10 @@ return static function (ContainerConfigurator $container, ContainerBuilder $buil
     $services->alias(PublishTokenInterface::class, JsonFileState::class);
     if (array_key_exists('HgabkaNotificationBundle', $bundles)) {
         $services->set(PublishNotifier::class);
+        $services->set(NotificationTypeProvider::class)
+            ->arg('$defaultRole', param('hgabka_export.default_role'))
+            ->tag('hgabka_notification.type_provider')
+        ;
     }
     $services->set(Publisher::class)
         ->arg('$directory', param('hgabka_export.publish.directory'))

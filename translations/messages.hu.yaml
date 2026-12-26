@@ -42,6 +42,9 @@ hg_export:
         rows: '%rows% sor'
         delete: 'Törlés'
     notification:
+        type:
+            job: 'Elkészült vagy elakadt saját exportok'
+            publish: 'Publikált export fájlok hibái'
         ready: 'Elkészült: %export%'
         job_failed: 'Nem sikerült az export: %export%'
         rejected: '%export%: csak %rows% sor készült, a régi fájl maradt'

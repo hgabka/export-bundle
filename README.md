@@ -381,6 +381,8 @@ Kódból: `$publisher->publish('arlista')` ilyenkor `PublishRejectedException`-t
 
 A [hgabka/notification-bundle](https://github.com/hgabka/notification-bundle) mellett a visszatartott vagy hibás fájlról az admin csengője is szól (az export szerepkörének), és az értesítés magától lezárul, amikor a fájl elkészül.
 
+A felhasználó mindkét fajtát külön némíthatja a csengőben (`export_job`: a saját exportjai, `export_publish`: a publikált fájlok hibái). Ehhez a notification-bundle 8.2 kell.
+
 A sorszámok a `state_file`-ban vannak, ezért annak a deployt is túl kell élnie. Saját tároláshoz a `PublishHistoryInterface` aliasolható.
 
 ### Időzítés
