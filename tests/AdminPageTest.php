@@ -42,8 +42,12 @@ class AdminPageTest extends TestCase
         // the items of the sidebar
         self::assertCount(1, $crawler->filter('.sidebar-menu a[href="/admin/exports"]'));
         self::assertCount(1, $crawler->filter('.sidebar-menu a[href="/admin/exports/pricelists"]'));
+        // the item of the page is marked, and so its group is open
+        self::assertCount(1, $crawler->filter('.sidebar-menu li.active li.active a[href="/admin/exports"]'));
 
-        $text = $client->request('GET', '/admin/exports/pricelists')->filter('.content')->text();
+        $crawler = $client->request('GET', '/admin/exports/pricelists');
+        self::assertCount(1, $crawler->filter('.sidebar-menu li.active li.active a[href="/admin/exports/pricelists"]'));
+        $text = $crawler->filter('.content')->text();
         self::assertStringContainsString('feed.xml', $text);
         self::assertStringNotContainsString('Products', $text);
     }
