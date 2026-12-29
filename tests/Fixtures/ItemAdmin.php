@@ -8,6 +8,11 @@ use Sonata\AdminBundle\Datagrid\ListMapper;
 
 final class ItemAdmin extends AbstractAdmin
 {
+    public function getExportFormats(): array
+    {
+        return [];
+    }
+
     protected function configureListFields(ListMapper $list): void
     {
         $list->add('name')->add('maker.name');
@@ -16,10 +21,5 @@ final class ItemAdmin extends AbstractAdmin
     protected function configureDatagridFilters(DatagridMapper $filter): void
     {
         $filter->add('name');
-    }
-
-    public function getExportFormats(): array
-    {
-        return [];
     }
 }

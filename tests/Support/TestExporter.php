@@ -4,8 +4,8 @@ namespace Hgabka\ExportBundle\Tests\Support;
 
 use Hgabka\ExportBundle\Column\ValueReader;
 use Hgabka\ExportBundle\Exporter;
-use Hgabka\ExportBundle\Writer\CsvWriterFactory;
 use Hgabka\ExportBundle\Writer\CsvOptions;
+use Hgabka\ExportBundle\Writer\CsvWriterFactory;
 use Hgabka\ExportBundle\Writer\JsonWriterFactory;
 use Hgabka\ExportBundle\Writer\TextValue;
 use Hgabka\ExportBundle\Writer\WriterRegistry;

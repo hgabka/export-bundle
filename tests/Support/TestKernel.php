@@ -2,16 +2,15 @@
 
 namespace Hgabka\ExportBundle\Tests\Support;
 
+use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
 use Hgabka\ExportBundle\HgabkaExportBundle;
 use Hgabka\ExportBundle\Tests\Fixtures\BigExport;
 use Hgabka\ExportBundle\Tests\Fixtures\BigItemExport;
 use Hgabka\ExportBundle\Tests\Fixtures\BigLimitedExport;
-use Sonata\DoctrineORMAdminBundle\SonataDoctrineORMAdminBundle;
-use Hgabka\ExportBundle\Tests\Fixtures\ItemListExport;
-use Hgabka\ExportBundle\Tests\Fixtures\ItemAdmin;
 use Hgabka\ExportBundle\Tests\Fixtures\Entity\Item;
-use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
 use Hgabka\ExportBundle\Tests\Fixtures\FeedExport;
+use Hgabka\ExportBundle\Tests\Fixtures\ItemAdmin;
+use Hgabka\ExportBundle\Tests\Fixtures\ItemListExport;
 use Hgabka\ExportBundle\Tests\Fixtures\LimitedExport;
 use Hgabka\ExportBundle\Tests\Fixtures\PartnerExport;
 use Hgabka\ExportBundle\Tests\Fixtures\ProductExport;
@@ -20,6 +19,7 @@ use Psr\Log\NullLogger;
 use Sonata\AdminBundle\SonataAdminBundle;
 use Sonata\BlockBundle\SonataBlockBundle;
 use Sonata\Doctrine\Bridge\Symfony\SonataDoctrineBundle;
+use Sonata\DoctrineORMAdminBundle\SonataDoctrineORMAdminBundle;
 use Sonata\Form\Bridge\Symfony\SonataFormBundle;
 use Sonata\Twig\Bridge\Symfony\SonataTwigBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
