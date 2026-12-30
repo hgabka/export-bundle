@@ -763,6 +763,6 @@ hgabka_export:
         escape_formulas: true
 ```
 
-## Licensz
+## Licenc
 
 MIT
