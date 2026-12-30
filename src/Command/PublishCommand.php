@@ -15,7 +15,7 @@ use Symfony\Component\Console\Output\OutputInterface;
 use Symfony\Component\Console\Style\SymfonyStyle;
 
 #[AsCommand(name: 'hgabka:export:publish', description: 'Makes the published export files again')]
-#[AsCronJob(schedule: '@daily', description: 'hg_export.cron.publish')]
+#[AsCronJob(schedule: '@daily', description: 'hg_export.cron.publish', title: 'hg_export.cron.publish_title')]
 class PublishCommand extends Command
 {
     /**

@@ -37,7 +37,7 @@
         "doctrine/orm": "^3.0",
         "doctrine/persistence": "^3.0|^4.0",
         "hgabka/notification-bundle": "^8.2",
-        "hgabka/utils-bundle": "^8.16.0",
+        "hgabka/utils-bundle": "^8.23",
         "phpstan/phpstan": "^2.4",
         "phpunit/phpunit": "^11.0|^12.0|^13.0",
         "sonata-project/admin-bundle": "^4.0",

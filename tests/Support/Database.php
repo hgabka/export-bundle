@@ -11,14 +11,27 @@ use Doctrine\Persistence\ManagerRegistry;
 use Doctrine\Persistence\Proxy;
 use Hgabka\ExportBundle\Tests\Fixtures\Entity\Item;
 use Hgabka\ExportBundle\Tests\Fixtures\Entity\Maker;
+use PHPUnit\Framework\Assert;
+
+use function extension_loaded;
 
 /**
  * A real entity manager on SQLite in the memory, with the given number of items, each with its own maker.
  */
 final class Database
 {
+    /** the tests that use a database are skipped where PHP has no SQLite */
+    public static function requireSqlite(): void
+    {
+        if (!extension_loaded('pdo_sqlite')) {
+            Assert::markTestSkipped('The pdo_sqlite extension is missing.');
+        }
+    }
+
     public static function create(int $items): EntityManager
     {
+        self::requireSqlite();
+
         $config = ORMSetup::createAttributeMetadataConfiguration([__DIR__ . '/../Fixtures/Entity'], true);
         $config->enableNativeLazyObjects(true);
         $manager = new EntityManager(DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true], $config), $config);

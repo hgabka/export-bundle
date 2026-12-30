@@ -12,6 +12,7 @@ use Hgabka\ExportBundle\Background\JobUser;
 use Hgabka\ExportBundle\Command\RunQueuedCommand;
 use Hgabka\ExportBundle\Exception\ExportException;
 use Hgabka\ExportBundle\Tests\Fixtures\Entity\Account;
+use Hgabka\ExportBundle\Tests\Support\Database;
 use Hgabka\ExportBundle\Tests\Support\TemporaryDirectory;
 use Hgabka\ExportBundle\Tests\Support\TestKernel;
 use Hgabka\NotificationBundle\Notify\Notice;
@@ -199,6 +200,8 @@ class BackgroundTest extends TestCase
      */
     private function entities(int $items): EntityManagerInterface
     {
+        Database::requireSqlite();
+
         $manager = $this->kernel?->getContainer()->get('test.service_container')->get('doctrine.orm.entity_manager');
         self::assertInstanceOf(EntityManagerInterface::class, $manager);
         new SchemaTool($manager)->createSchema($manager->getMetadataFactory()->getAllMetadata());

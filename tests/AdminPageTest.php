@@ -5,6 +5,7 @@ namespace Hgabka\ExportBundle\Tests;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Tools\SchemaTool;
 use Hgabka\ExportBundle\Controller\ExportController;
+use Hgabka\ExportBundle\Tests\Support\Database;
 use Hgabka\ExportBundle\Tests\Support\TemporaryDirectory;
 use Hgabka\ExportBundle\Tests\Support\TestKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
@@ -247,6 +248,8 @@ class AdminPageTest extends TestCase
 
     private function items(int $count): void
     {
+        Database::requireSqlite();
+
         $manager = $this->kernel?->getContainer()->get('test.service_container')->get('doctrine.orm.entity_manager');
         self::assertInstanceOf(EntityManagerInterface::class, $manager);
         new SchemaTool($manager)->createSchema($manager->getMetadataFactory()->getAllMetadata());

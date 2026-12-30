@@ -55,7 +55,9 @@ hg_export:
     renew: Új link
     renew_confirm: 'Új link készül, a mostani azonnal megszűnik. Biztosan?'
     cron:
+        queued_title: Háttérexportok készítése
         queued: 'A háttérben kért exportok elkészítése'
+        publish_title: Export fájlok frissítése
         publish: Az árlisták és más publikált export fájlok frissítése
     flash:
         queued: '%export%: a háttérben készül, a „Saját exportjaim” alatt találod.'

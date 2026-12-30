@@ -55,7 +55,9 @@ hg_export:
     renew: New link
     renew_confirm: 'A new link is made, the current one stops working at once. Are you sure?'
     cron:
+        queued_title: Background exports
         queued: 'Making the exports asked for in the background'
+        publish_title: Refresh export files
         publish: Makes the price lists and other published export files again
     flash:
         queued: '%export%: it is made in the background, you find it under "My exports".'

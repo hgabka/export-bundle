@@ -16,7 +16,7 @@ use Throwable;
  * Registered only in a project with a background export.
  */
 #[AsCommand(name: 'hgabka:export:run-queued', description: 'Makes the exports that wait for the background')]
-#[AsCronJob(schedule: '* * * * *', description: 'hg_export.cron.queued')]
+#[AsCronJob(schedule: '* * * * *', description: 'hg_export.cron.queued', title: 'hg_export.cron.queued_title')]
 class RunQueuedCommand extends Command
 {
     /**
