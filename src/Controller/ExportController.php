@@ -34,6 +34,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\ResponseHeaderBag;
 use Symfony\Component\HttpFoundation\Session\FlashBagAwareSessionInterface;
 use Symfony\Component\HttpKernel\Attribute\AsController;
+use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Exception\InvalidParameterException;
 use Symfony\Component\Routing\Exception\MissingMandatoryParametersException;
@@ -264,10 +265,11 @@ final readonly class ExportController
     }
 
     /**
-     * Makes the ticked files again.
+     * The action of the ticked rows: makes the files again, or switches them on or off.
      *
      * @throws AccessDeniedException
      * @throws BadRequestException
+     * @throws BadRequestHttpException
      * @throws SessionNotFoundException
      * @throws InvalidArgumentException
      * @throws InvalidParameterException
@@ -280,11 +282,22 @@ final readonly class ExportController
         // only what exists and the user may see, whatever the request names
         $allowed = array_intersect_key($this->granted(), $this->registry->published());
         $codes = array_keys(array_intersect_key($allowed, array_flip(array_filter($request->request->all('codes'), 'is_string'))));
+        $codes = array_map('strval', $codes);
+        $action = $request->request->getString('action', 'publish');
+        if (!in_array($action, ['publish', 'enable', 'disable'], true)) {
+            throw new BadRequestHttpException();
+        }
+        // a file which is switched off is not made again, and only what is in the other state is switched
+        $codes = array_values(array_filter($codes, fn (string $code): bool => $this->publisher->isActive($code) === ('enable' !== $action)));
 
         if ([] === $codes) {
             $this->flash($request, 'info', 'hg_export.flash.nothing_selected');
-        } else {
+        } elseif ('publish' === $action) {
             $this->publishCodes($request, $codes);
+        } else {
+            foreach ($codes as $code) {
+                $this->setActive($request, $code, 'enable' === $action);
+            }
         }
 
         return $this->back($request);
@@ -324,8 +337,17 @@ final readonly class ExportController
         $this->checkToken($request);
         $this->publishedDefinition($code);
 
-        $active = !$this->publisher->isActive($code);
+        $this->setActive($request, $code, !$this->publisher->isActive($code));
 
+        return $this->back($request);
+    }
+
+    /**
+     * @throws SessionNotFoundException
+     * @throws InvalidArgumentException
+     */
+    private function setActive(Request $request, string $code, bool $active): void
+    {
         try {
             $this->publisher->setActive($code, $active);
             $this->flash($request, 'success', $active ? 'hg_export.flash.enabled' : 'hg_export.flash.disabled', ['%export%' => $this->label($code)]);
@@ -333,8 +355,6 @@ final readonly class ExportController
             $this->logger?->error('The export "{code}" could not be switched.', ['code' => $code, 'exception' => $e]);
             $this->flashFailure($request, $code, $e);
         }
-
-        return $this->back($request);
     }
 
     /**

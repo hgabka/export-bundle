@@ -43,9 +43,7 @@
             <tr>
                 <td class="sonata-ba-list-field-batch" style="vertical-align: middle;">
                     {# the check boxes belong to the form of the footer by their form attribute: the rows have forms of their own #}
-                    {% if item.active %}
-                        <input type="checkbox" name="codes[]" value="{{ item.definition.code }}" form="hg-export-selected" aria-label="{{ item.definition.label|trans }}">
-                    {% endif %}
+                    <input type="checkbox" name="codes[]" value="{{ item.definition.code }}" form="hg-export-selected" aria-label="{{ item.definition.label|trans }}">
                 </td>
                 <td style="vertical-align: middle;">{{ item.definition.label|trans }}</td>
                 <td style="vertical-align: middle;">{{ item.definition.group ? item.definition.group|trans }}</td>
@@ -99,35 +97,59 @@
 
 {% block footer %}
     <script>
+        // the dialog of hgabka/utils-bundle where the layout has it, else the one of the browser
+        function hgExportConfirm(text, confirmed) {
+            if (window.myConfirm && document.getElementById('alertifyDialog')) {
+                window.myConfirm(text, confirmed);
+            } else if (window.confirm(text)) {
+                confirmed();
+            }
+        }
+
         jQuery(function ($) {
-            // the dialog of hgabka/utils-bundle where the layout has it, else the one of the browser
             $(document).on('click', 'button[data-hg-confirm]', function (event) {
                 event.preventDefault();
                 var form = this.form;
-                var text = this.getAttribute('data-hg-confirm');
-                if (window.myConfirm && document.getElementById('alertifyDialog')) {
-                    window.myConfirm(text, function () { form.submit(); });
-                } else if (window.confirm(text)) {
-                    form.submit();
-                }
+                hgExportConfirm(this.getAttribute('data-hg-confirm'), function () { form.submit(); });
             });
         });
     </script>
     {% if items %}
-        <form id="hg-export-selected" method="post" action="{{ path('hgabka_export_publish_selected', {filter: filter}) }}" style="display: inline-block;">
+        {# the actions of the ticked rows, the way the batch actions of the Sonata lists look #}
+        <form id="hg-export-selected" method="post" action="{{ path('hgabka_export_publish_selected', {filter: filter}) }}" class="form-inline" style="display: inline-block;">
             <input type="hidden" name="_token" value="{{ csrf_token('hg_export') }}">
-            <button class="btn btn-primary btn-sm" type="submit"><i class="fa fa-check-square" aria-hidden="true"></i> {{ 'hg_export.publish_selected'|trans }}</button>
+            <select name="action" class="form-control" style="width: auto; height: auto;" aria-label="{{ 'hg_export.actions'|trans }}">
+                <option value="publish">{{ 'hg_export.publish'|trans }}</option>
+                <option value="enable">{{ 'hg_export.enable'|trans }}</option>
+                <option value="disable" data-hg-confirm="{{ 'hg_export.disable_selected_confirm'|trans }}">{{ 'hg_export.disable'|trans }}</option>
+            </select>
+            <button class="btn btn-small btn-primary" type="submit">{{ 'btn_batch'|trans({}, 'SonataAdminBundle') }}</button>
         </form>
         <script>
             jQuery(function ($) {
+                var boxes = $('td.sonata-ba-list-field-batch input[type="checkbox"]');
+
                 // "ifChanged" is the event of iCheck, which Sonata puts on the check boxes
                 $('#hg-export-select-all').on('ifChanged change', function () {
-                    var boxes = $(this).closest('table').find('td.sonata-ba-list-field-batch input[type="checkbox"]');
                     if (Admin.get_config('USE_ICHECK')) {
                         boxes.iCheck(this.checked ? 'check' : 'uncheck');
                     } else {
-                        boxes.prop('checked', this.checked);
+                        boxes.prop('checked', this.checked).trigger('change');
                     }
+                });
+
+                boxes.on('ifChanged change', function () {
+                    $(this).closest('tr').toggleClass('sonata-ba-list-row-selected', this.checked);
+                }).trigger('ifChanged');
+
+                $('#hg-export-selected').on('submit', function (event) {
+                    var form = this;
+                    var text = $(form).find('select[name="action"] option:selected').attr('data-hg-confirm');
+                    if (!text || !boxes.is(':checked')) {
+                        return;
+                    }
+                    event.preventDefault();
+                    hgExportConfirm(text, function () { form.submit(); });
                 });
             });
         </script>

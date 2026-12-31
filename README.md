@@ -302,7 +302,7 @@ bin/console hgabka:export:publish              # mind
 bin/console hgabka:export:publish pricelist    # csak ez
 ```
 
-Az „Árlisták” oldalon frissíteni lehet egyenként, a kijelölteket vagy mindet; egy árlista ki- és bekapcsolható (kikapcsoláskor a fájl törlődik), és látszik az utolsó frissítés ideje. Ha egy export hibázik, a régi fájlja marad, a többi pedig elkészül; a parancs ilyenkor hibakóddal lép ki.
+Az „Árlisták” oldalon frissíteni lehet egyenként vagy mindet; egy árlista ki- és bekapcsolható (kikapcsoláskor a fájl törlődik), és látszik az utolsó frissítés ideje. A kijelölt sorokra a lábléc legördülőjéből egyszerre futtatható a frissítés (a kikapcsoltak kimaradnak), a bekapcsolás és a kikapcsolás (megerősítő kérdéssel). Ha egy export hibázik, a régi fájlja marad, a többi pedig elkészül; a parancs ilyenkor hibakóddal lép ki.
 
 Kódból, például árváltozás után:
 

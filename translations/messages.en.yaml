@@ -16,7 +16,6 @@ hg_export:
     'yes': 'yes'
     'no': 'no'
     no_match: Nothing matches.
-    publish_selected: Refresh selected
     filters: Filters
     group: Group
     all: All
@@ -53,6 +52,7 @@ hg_export:
     protected: 'Protected: only the link opens it'
     link: The link of the file
     renew: New link
+    disable_selected_confirm: 'The selected ones will not be available. Switch them off?'
     renew_confirm: 'A new link is made, the current one stops working at once. Are you sure?'
     cron:
         queued_title: Background exports

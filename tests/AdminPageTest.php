@@ -11,6 +11,7 @@ use Hgabka\ExportBundle\Tests\Support\TestKernel;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\DomCrawler\Crawler;
 
 #[CoversClass(ExportController::class)]
 class AdminPageTest extends TestCase
@@ -135,23 +136,39 @@ class AdminPageTest extends TestCase
         self::assertTrue($client->getResponse()->isRedirect('/admin/exports/pricelists?filter%5Bfile%5D=feed'));
     }
 
-    public function testRefreshSelected(): void
+    public function testTheActionsOfTheTickedRows(): void
     {
         $client = $this->client('admin');
         $file = $this->directory . '/public/export/feed.xml';
 
         $client->request('GET', '/admin/exports/pricelists');
-        $client->submitForm('Refresh selected');
+        $client->submitForm('OK');
         self::assertFileDoesNotExist($file);
         $crawler = $client->followRedirect();
         self::assertStringContainsString('Nothing is selected.', $crawler->filter('.content')->text());
 
-        $form = $crawler->selectButton('Refresh selected')->form();
-        $field = $form['codes'];
-        self::assertIsArray($field);
-        $field[0]->tick();
-        $client->submit($form);
+        foreach (['publish' => true, 'disable' => false] as $action => $exists) {
+            $this->submitTicked($client, $crawler, $action);
+            self::assertSame($exists, is_file($file), $action);
+            $crawler = $client->followRedirect();
+        }
+
+        // a file which is switched off can still be ticked, but it is not made again
+        $this->submitTicked($client, $crawler, 'publish');
+        self::assertFileDoesNotExist($file);
+        $crawler = $client->followRedirect();
+
+        $this->submitTicked($client, $crawler, 'enable');
         self::assertFileExists($file);
+    }
+
+    public function testAnUnknownActionIsRefused(): void
+    {
+        $client = $this->client('admin');
+        $token = $client->request('GET', '/admin/exports/pricelists')->filter('#hg-export-selected input[name="_token"]')->attr('value');
+        $client->request('POST', '/admin/exports/publish-selected', ['_token' => $token, 'codes' => ['feed'], 'action' => 'delete']);
+
+        self::assertSame(400, $client->getResponse()->getStatusCode());
     }
 
     public function testAChangeNeedsTheToken(): void
@@ -257,6 +274,15 @@ class AdminPageTest extends TestCase
             $manager->getConnection()->insert('Maker', ['id' => $i, 'name' => 'Maker ' . $i]);
             $manager->getConnection()->insert('Item', ['id' => $i, 'name' => 'Item ' . $i, 'maker_id' => $i]);
         }
+    }
+
+    private function submitTicked(KernelBrowser $client, Crawler $crawler, string $action): void
+    {
+        $form = $crawler->selectButton('OK')->form(['action' => $action]);
+        $field = $form['codes'];
+        self::assertIsArray($field);
+        $field[0]->tick();
+        $client->submit($form);
     }
 
     private function client(string $user): KernelBrowser

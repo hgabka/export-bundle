@@ -16,7 +16,6 @@ hg_export:
     'yes': igen
     'no': nem
     no_match: Nincs találat.
-    publish_selected: Kijelöltek frissítése
     filters: Szűrők
     group: Csoport
     all: Mind
@@ -53,6 +52,7 @@ hg_export:
     protected: 'Védett: csak a linkkel érhető el'
     link: A fájl linkje
     renew: Új link
+    disable_selected_confirm: 'A kijelöltek nem lesznek elérhetők. Biztosan kikapcsolod?'
     renew_confirm: 'Új link készül, a mostani azonnal megszűnik. Biztosan?'
     cron:
         queued_title: Háttérexportok készítése
